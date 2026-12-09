@@ -128,7 +128,11 @@ impl Kind {
             Self::Devin => Some("irm https://static.devin.ai/cli/setup.ps1 | iex"),
             #[cfg(not(windows))]
             Self::Devin => Some("curl -fsSL https://cli.devin.ai/install.sh | bash"),
-            Self::Codex | Self::Claude | Self::Cursor | Self::OpenCode | Self::Antigravity
+            Self::Codex
+            | Self::Claude
+            | Self::Cursor
+            | Self::OpenCode
+            | Self::Antigravity
             | Self::Kova => None,
         }
     }

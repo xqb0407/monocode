@@ -872,8 +872,7 @@ pub fn harness_resolve_kova() -> Result<CursorBinary, String> {
             path: path.to_string_lossy().into_owned(),
         })
         .ok_or_else(|| {
-            "Kova worker not found. Put kova-worker on PATH, or set its path in Settings."
-                .into()
+            "Kova worker not found. Put kova-worker on PATH, or set its path in Settings.".into()
         })
 }
 
