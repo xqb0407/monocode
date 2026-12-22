@@ -1,7 +1,8 @@
 # Native preview limitations
 
-The native app is still experimental. A feature being present in source does not
-establish runtime or platform parity with the production React/Tauri app. See
+The native app is the production desktop; gaps below are tracked against the
+behavior of the retired React/Tauri app. A feature being present in source does
+not by itself establish runtime or platform parity. See
 [verification](verification.md) for recorded checks.
 
 ## Providers

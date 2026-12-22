@@ -1,8 +1,8 @@
 # Native architecture
 
-The GPUI app is an experimental preview alongside the production React/Tauri
-app. The existing implementation in `src/` and `src-tauri/` is the behavior
-reference. Production builds, CI, releases and updater feeds continue to use Tauri.
+The GPUI app is the production desktop. The retired React/Tauri implementation
+remains in `src/` (as the host runtime's shared TypeScript library) as the
+behavior reference. Production builds, CI and releases ship only GPUI installers.
 
 ## Code layout
 
@@ -47,5 +47,4 @@ The vendored framework/platform crates remove the unused `zed-scap` dependency.
 The native build rejects lockfiles that reintroduce it, and the `screen-capture`
 feature remains disabled. Preserve these guards and the licenses in [NOTICE](../../NOTICE).
 
-See [preview limitations](parity.md) for current release work. Tauri remains the
-production app until an explicit cutover.
+See [preview limitations](parity.md) for current release work.

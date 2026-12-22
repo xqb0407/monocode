@@ -1,7 +1,8 @@
-# Monocode Native preview
+# Monocode Native
 
-Monocode Native is the experimental Rust + GPUI app. The production app still
-uses React/Tauri. Native builds have their own Cargo workspace and lockfile.
+Monocode Native is the production desktop app, built with Rust + GPUI. The
+React/Tauri desktop has been retired; native builds have their own Cargo
+workspace and lockfile, and desktop installers are cut only from these crates.
 
 ## Requirements
 
@@ -96,8 +97,8 @@ produce a standalone executable
 under `crates/monocode-gpui/target/release/`. `CARGO_TARGET_DIR` and
 `CARGO_BUILD_TARGET` can change these output paths.
 
-The **Monocode Native Preview** GitHub Actions workflow runs checks and build
-verification.
+The **Monocode Native Preview** and **Fork Build (Monocode Native)** GitHub
+Actions workflows run checks and build verification.
 
 ## Data and configuration
 
