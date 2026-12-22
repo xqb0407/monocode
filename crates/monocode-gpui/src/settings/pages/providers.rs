@@ -349,6 +349,81 @@ impl SettingsView {
             self.row(Some("idle-agents"),true,"Keep idle agents ready",Some("Keep up to this many idle agents running for faster follow-ups. Uses additional memory.".into()),vec![self.segmented("idle-agents","Keep idle agents ready",&p.idle_agents.to_string(),&[("0","None"),("1","1"),("2","2"),("3","3"),("5","5")],cx,|this,value,cx|if let Ok(value)=value.parse(){this.update(cx,|p|p.idle_agents=value)})]),
             self.row(Some("claude-hooks"),false,"Claude Code hooks",Some("Run your configured Claude Code hooks. Changes apply on the next turn.".into()),vec![self.toggle("claude-hooks","Claude Code hooks",p.claude_hooks,false,cx,|this,on,cx|this.update(cx,|p|p.claude_hooks=on))]),
             self.row(Some("claude-entrypoint"),false,"Identify as Monocode to Claude (experimental)",Some("Report Monocode as the client instead of the default sdk-cli, which community tests show uses the 5-hour limit up to ~2x faster. Anthropic hasn't confirmed this or whether relabeling is allowed. Applies to new sessions.".into()),vec![self.toggle("claude-entrypoint","Identify as Monocode to Claude",p.claude_entrypoint,false,cx,|this,on,cx|this.update(cx,|p|p.claude_entrypoint=on))])];
+        let mut custom = Vec::new();
+        if p.custom_servers.is_empty() {
+            custom.push(note(
+                "No custom ACP servers yet. Add one with the button above.",
+            ));
+        }
+        for (index, server) in p.custom_servers.iter().enumerate() {
+            let id = server.id.clone();
+            let testing = self.custom_testing.as_deref() == Some(id.as_str());
+            let status = self
+                .custom_test
+                .as_ref()
+                .filter(|(sid, _)| *sid == id)
+                .map(|(_, message)| SharedString::from(message.clone()));
+            let invocation = format!("{} {}", server.command, server.args.join(" "));
+            let label = div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(server.label().to_owned())
+                .child(
+                    div()
+                        .text_size(px(10.))
+                        .text_color(content(0.5))
+                        .child(invocation.trim().to_owned()),
+                );
+            let controls = vec![
+                secondary_button(
+                    SharedString::from(format!("test-custom-{id}")),
+                    format!("Test {}", server.label()),
+                    false,
+                    testing,
+                )
+                .child(if testing { "Testing…" } else { "Test" })
+                .on_click(cx.listener({
+                    let id = id.clone();
+                    move |this, _, _, cx| this.test_custom_server(id.clone(), cx)
+                }))
+                .into_any_element(),
+                secondary_button(
+                    SharedString::from(format!("edit-custom-{id}")),
+                    format!("Edit {}", server.label()),
+                    false,
+                    false,
+                )
+                .child("Edit")
+                .on_click(cx.listener({
+                    let id = id.clone();
+                    move |this, _, window, cx| {
+                        this.open_management(
+                            super::super::management::Target::CustomServer(Some(id.clone())),
+                            window,
+                            cx,
+                        )
+                    }
+                }))
+                .into_any_element(),
+                secondary_button(
+                    SharedString::from(format!("remove-custom-{id}")),
+                    format!("Remove {}", server.label()),
+                    false,
+                    false,
+                )
+                .child("Remove")
+                .on_click(cx.listener({
+                    let id = id.clone();
+                    move |this, _, _, cx| {
+                        let id = id.clone();
+                        this.update(cx, |p| p.custom_servers.retain(|s| s.id != id));
+                    }
+                }))
+                .into_any_element(),
+            ];
+            custom.push(self.row(None, index == 0, label, status, controls));
+        }
         vec![
             self.group(
                 Some("provider-accounts"),
@@ -368,6 +443,26 @@ impl SettingsView {
                 clis,
             ),
             self.group(
+                Some("custom-acp-servers"),
+                false,
+                "Custom ACP servers",
+                Some("Any agent that speaks the Agent Client Protocol over stdio. Each one appears in the model picker.".into()),
+                Some(
+                    secondary_button("add-custom-server", "Add ACP server", false, false)
+                        .child(icon("plus", 12.))
+                        .child("Add ACP server")
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.open_management(
+                                super::super::management::Target::CustomServer(None),
+                                window,
+                                cx,
+                            )
+                        }))
+                        .into_any_element(),
+                ),
+                custom,
+            ),
+            self.group(
                 None,
                 false,
                 "Background tasks",
@@ -377,5 +472,49 @@ impl SettingsView {
             ),
             self.group(None, false, "Advanced", None, None, advanced),
         ]
+    }
+    fn test_custom_server(&mut self, id: String, cx: &mut Context<Self>) {
+        let Some(server) = self
+            .prefs
+            .custom_servers
+            .iter()
+            .find(|s| s.id == id)
+            .cloned()
+        else {
+            return;
+        };
+        if self.custom_testing.is_some() {
+            return;
+        }
+        self.custom_testing = Some(id.clone());
+        self.custom_test = None;
+        let work = cx
+            .background_executor()
+            .spawn(async move { monocode_core::catalog::probe_custom(&server) });
+        cx.spawn(async move |this, cx| {
+            let result = work.await;
+            let _ = this.update(cx, |this, cx| {
+                this.custom_testing = None;
+                this.custom_test = Some((
+                    id,
+                    match result {
+                        Ok(rows) => format!(
+                            "Answered with {} model{}: {}",
+                            rows.len(),
+                            if rows.len() == 1 { "" } else { "s" },
+                            rows.iter()
+                                .take(4)
+                                .map(|m| format!("{}", m.name))
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        ),
+                        Err(error) => error,
+                    },
+                ));
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
     }
 }

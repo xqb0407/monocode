@@ -7,8 +7,7 @@ import {
   FilePlusCorner,
   ListBullet,
   Minus,
-  Pencil,
-  PenLine,
+  Pencil,  PenLine,
   Bot,
   ChartBreakoutSquare,
   Search,
@@ -31,6 +30,8 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { useT } from "../../../shared/i18n/useT";
+import { t } from "../../../shared/i18n";
 import { flushSync } from "react-dom";
 import { AttachmentChip } from "./AttachmentChip";
 import { GeneratedImage } from "./GeneratedImage";
@@ -1882,11 +1883,16 @@ function InitialThinking({
   live: boolean;
   embedded?: boolean;
 }) {
+  const t = useT();
   return (
     <div
       className={`min-w-0 pt-3 pb-1 font-sans text-sm text-content/50 ${embedded ? "" : "px-4"}`}
     >
-      {live ? <Shimmer duration={1.6}>Thinking…</Shimmer> : "Thinking…"}
+      {live ? (
+        <Shimmer duration={1.6}>{t("Thinking…")}</Shimmer>
+      ) : (
+        t("Thinking…")
+      )}
     </div>
   );
 }
@@ -2066,6 +2072,7 @@ function TurnMetricsBadge({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState(false);
+  const t = useT();
   if (!metrics || !hasTurnMetrics(metrics)) return null;
 
   const outputRate =
@@ -2110,8 +2117,8 @@ function TurnMetricsBadge({
       <span
         role="img"
         tabIndex={0}
-        aria-label={`Turn metrics: ${label}`}
-        title="Turn metrics"
+        aria-label={t("Turn metrics: {label}", { label })}
+        title={t("Turn metrics")}
         className="grid rounded-md p-1 text-content/40 outline-none hover:bg-content/8 hover:text-content/70 focus-visible:ring-1 focus-visible:ring-accent"
       >
         <ChartBreakoutSquare className="size-3.5" strokeWidth={1.75} />
@@ -2563,12 +2570,12 @@ function UserMessageBlock({
   onSendDraft?: (block: Block) => boolean | void;
   onRemoveDraft?: (block: Block) => boolean | void;
 }) {
+  const t = useT();
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
   const [singleLine, setSingleLine] = useState(false);
   // Only a reaction that arrives while the chat is open pops in.
-  const [reactionAtMount] = useState(block.monoReaction);
-  const textRef = useRef<HTMLElement>(null);
+  const [reactionAtMount] = useState(block.monoReaction);  const textRef = useRef<HTMLElement>(null);
   const card = block.secondOpinion;
   const note = block.noteCard;
   const monocode = isOperatorUserTurn(block);
@@ -2840,7 +2847,7 @@ function UserMessageBlock({
                 >
                   <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded text-xs text-content/50 transition-colors hover:text-content/80 focus-visible:outline focus-visible:outline-1 focus-visible:outline-content/40 [&::-webkit-details-marker]:hidden">
                     <ChevronRight className="size-3 shrink-0 transition-transform group-open/ci:rotate-90" />
-                    <span>CI context</span>
+                    <span>{t("CI context")}</span>
                   </summary>
                   <p className="mt-2 text-xs text-content/50">
                     CI instructions and failure details included with this
@@ -2860,8 +2867,8 @@ function UserMessageBlock({
                   <span className="flex items-center gap-1">
                     <button
                       type="button"
-                      title="Remove draft"
-                      aria-label="Remove draft"
+                      title={t("Remove draft")}
+                      aria-label={t("Remove draft")}
                       onClick={() => onRemoveDraft?.(block)}
                       className="flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-content/55 hover:bg-content/10 hover:text-content"
                     >
@@ -2870,8 +2877,8 @@ function UserMessageBlock({
                     </button>
                     <button
                       type="button"
-                      title="Send draft"
-                      aria-label="Send draft"
+                      title={t("Send draft")}
+                      aria-label={t("Send draft")}
                       onClick={() => onSendDraft?.(block)}
                       className="primary-action flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-transform duration-150 active:scale-[0.97]"
                     >
@@ -3518,6 +3525,7 @@ export function MonoActivityTrail({
   onOpenFile,
   onOpenDiff,
 }: Omit<ActivityPhasesProps, "done" | "padded"> & { live?: boolean }) {
+  const t = useT();
   const steps = blocks.filter(
     (block) =>
       !block.internal &&
@@ -3540,7 +3548,7 @@ export function MonoActivityTrail({
   }
   return (
     <ol
-      aria-label="Activity in chronological order"
+      aria-label={t("Activity in chronological order")}
       className="flex min-w-0 flex-col gap-3"
     >
       {segments.map((segment) => {
@@ -4787,12 +4795,20 @@ function formatWorkingDuration(
 ): string {
   const who = modelName?.trim();
   const elapsed = formatElapsed(elapsedMs);
-  const verb = done ? (who ? "worked" : "Worked") : who ? "working" : "Working";
   if (elapsed == null) {
-    if (done) return who ? `${who} ${verb}` : verb;
-    return who ? `${who} ${verb}…` : `${verb}…`;
+    if (done) {
+      return who ? t("{who} worked", { who }) : t("Worked");
+    }
+    return who ? t("{who} is working…", { who }) : t("Working…");
   }
-  return who ? `${who} ${verb} for ${elapsed}` : `${verb} for ${elapsed}`;
+  if (done) {
+    return who
+      ? t("{who} worked for {elapsed}", { who, elapsed })
+      : t("Worked for {elapsed}", { elapsed });
+  }
+  return who
+    ? t("{who} is working for {elapsed}", { who, elapsed })
+    : t("Working for {elapsed}", { elapsed });
 }
 
 function formatElapsed(elapsedMs: number | null): string | null {

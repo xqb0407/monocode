@@ -12,9 +12,12 @@ pub enum Kind {
     Fx,
     Hermes,
     Devin,
+    Kova,
+    /// User-registered ACP servers (Settings → Providers); native only.
+    Acp,
 }
 impl Kind {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 13] = [
         Self::Claude,
         Self::Codex,
         Self::Cursor,
@@ -26,6 +29,8 @@ impl Kind {
         Self::Hermes,
         Self::Antigravity,
         Self::Devin,
+        Self::Kova,
+        Self::Acp,
     ];
     pub fn id(self) -> &'static str {
         match self {
@@ -40,6 +45,8 @@ impl Kind {
             Self::Fx => "fx",
             Self::Hermes => "hermes",
             Self::Devin => "devin",
+            Self::Kova => "kova",
+            Self::Acp => "acp",
         }
     }
     pub fn label(self) -> &'static str {
@@ -55,6 +62,8 @@ impl Kind {
             Self::Fx => "fx",
             Self::Hermes => "Hermes Agent",
             Self::Devin => "Devin",
+            Self::Kova => "Kova",
+            Self::Acp => "Custom ACP",
         }
     }
     pub fn parse(id: &str) -> Option<Self> {
@@ -67,6 +76,7 @@ impl Kind {
         match self {
             Self::Cursor => "cursor-agent",
             Self::Antigravity => "agy_acp_server.par",
+            Self::Kova => "kova-worker",
             _ => self.id(),
         }
     }
@@ -75,6 +85,7 @@ impl Kind {
             Self::Grok => &[".grok/bin"],
             Self::OpenCode => &[".opencode/bin"],
             Self::Fx => &[".fx/bin"],
+            Self::Kova => &[".kova/bin"],
             Self::Antigravity => &[".local/share/agy-acp"],
             Self::Hermes => &[
                 ".hermes/hermes-agent/venv/bin",
@@ -106,6 +117,8 @@ impl Kind {
             Self::Fx => "fx CLI",
             Self::Hermes => "Hermes Agent CLI",
             Self::Devin => "Devin CLI",
+            Self::Kova => "Kova worker (kova-worker --acp)",
+            Self::Acp => "Custom ACP server",
         }
     }
     /// The install command React shows in its hint, when it has one.
@@ -122,7 +135,13 @@ impl Kind {
             Self::Devin => Some("irm https://static.devin.ai/cli/setup.ps1 | iex"),
             #[cfg(not(windows))]
             Self::Devin => Some("curl -fsSL https://cli.devin.ai/install.sh | bash"),
-            Self::Codex | Self::Claude | Self::Cursor | Self::OpenCode | Self::Antigravity => None,
+            Self::Codex
+            | Self::Claude
+            | Self::Cursor
+            | Self::OpenCode
+            | Self::Antigravity
+            | Self::Kova
+            | Self::Acp => None,
         }
     }
     /// The same "not found" copy React uses. React only checks that a binary
@@ -147,11 +166,17 @@ mod tests {
     fn registry_matches_the_react_harnesses() {
         let source = include_str!("../../../../src/integrations/harness/core/register.ts");
         for kind in Kind::ALL {
+            // The generic ACP kind is native-only: no React harness on purpose.
+            if kind == Kind::Acp {
+                continue;
+            }
             assert_eq!(Kind::parse(kind.id()), Some(kind));
             assert!(source.contains(&format!("../providers/{}/", kind.id())));
         }
         assert_eq!(Kind::parse("unknown"), None);
         assert_eq!(Kind::Cursor.binary_name(), "cursor-agent");
+        assert_eq!(Kind::Kova.binary_name(), "kova-worker");
+        assert!(Kind::Kova.is_acp());
     }
     #[test]
     fn unavailable_hint_matches_the_react_copy() {
@@ -172,6 +197,9 @@ mod tests {
     fn hints_match_the_react_source() {
         let source = include_str!("../../../../src/integrations/harness/core/availability.ts");
         for kind in Kind::ALL {
+            if kind == Kind::Acp {
+                continue;
+            }
             assert!(
                 source.contains(&format!("\"{}\"", kind.install_name())),
                 "React is missing the install name for {}",

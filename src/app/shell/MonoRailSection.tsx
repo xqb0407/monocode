@@ -12,6 +12,7 @@ import { useAnimatedReorder } from "../../shared/hooks/useAnimatedReorder";
 import { MonoRailMascot } from "../../features/monos/ui/MonoRailMascot";
 import { MonoIntroCard } from "../../features/monos/ui/MonoIntro";
 import { RailAction } from "./RailAction";
+import { t } from "../../shared/i18n";
 import { saveMonosEnabled } from "../../features/settings/model/settings";
 import { ProjectBackgroundDialog } from "../../features/projects/ui/ProjectBackgroundDialog";
 import { monoBackgroundKey } from "../../features/monos/model/monoBackground";
@@ -58,7 +59,9 @@ export function unreadBadge(count: number): string {
 }
 
 export function unreadLabel(count: number): string {
-  return count === 1 ? "1 new reply" : `${count} new replies`;
+  return count === 1
+    ? t("1 new reply")
+    : t("{count} new replies", { count });
 }
 
 /**

@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
+import { t as tr } from "../../../shared/i18n";
 import { Internet, Loader, Plus, Trash2 } from "../../../shared/ui/icons";
 import {
   connectMachine,
@@ -123,7 +124,7 @@ export function ConnectionsSettings() {
       if (!busy)
         await Promise.all(
           machines.map(async (machine) => {
-            let label = "Connected";
+            let label = tr("Connected");
             try {
               const host = await remoteRequest<HostDescriptor>(
                 machine.id,
@@ -131,22 +132,25 @@ export function ConnectionsSettings() {
                 { supportedProviders: REMOTE_PROVIDERS },
               );
               if (host.environmentId !== machine.environmentId)
-                throw new Error("Host identity changed");
+                throw new Error(tr("Host identity changed"));
               if (!host.providers.length)
-                label = "Connected · install a supported provider on the host";
+                label = tr(
+                  "Connected · install a supported provider on the host",
+                );
               const update =
                 !host.capabilities?.includes("workspace.run") ||
                 !host.capabilities?.includes("git.worktreeCreate");
               if (update)
-                label =
-                  "Connected · host update needed for Explorer and Changes";
+                label = tr(
+                  "Connected · host update needed for Explorer and Changes",
+                );
               if (!disposed)
                 setNeedsUpdate((current) => ({
                   ...current,
                   [machine.id]: update,
                 }));
             } catch {
-              label = "Offline · reconnect to check access";
+              label = tr("Offline · reconnect to check access");
             }
             if (!disposed)
               setStatus((current) => ({ ...current, [machine.id]: label }));
@@ -278,12 +282,13 @@ export function ConnectionsSettings() {
                       : machine.endpoint}
                   </div>
                   <div className="mt-1 text-[12px] text-content/50">
-                    {status[machine.id] ?? "Checking connection…"}
+                    {status[machine.id] ?? tr("Checking connection…")}
                   </div>
                   {machine.ssh && needsUpdate[machine.id] ? (
                     <div className="mt-1 text-[11px] text-content/45">
-                      Updating restarts the host and interrupts active agent
-                      turns.
+                      {tr(
+                        "Updating restarts the host and interrupts active agent turns.",
+                      )}
                     </div>
                   ) : null}
                 </div>
@@ -293,10 +298,12 @@ export function ConnectionsSettings() {
                       <button
                         className={button}
                         disabled={busy}
-                        title="Downloads the matching host package and restarts the host; active agent turns will be interrupted"
+                        title={tr(
+                          "Downloads the matching host package and restarts the host; active agent turns will be interrupted",
+                        )}
                         onClick={() => void begin(machine, true)}
                       >
-                        Update Host
+                        {tr("Update Host")}
                       </button>
                     ) : null}
                     <button
@@ -304,15 +311,15 @@ export function ConnectionsSettings() {
                       disabled={busy}
                       onClick={() => void begin(machine)}
                     >
-                      Reconnect
+                      {tr("Reconnect")}
                     </button>
                   </div>
                 )}
                 <button
                   disabled={busy || revoking}
                   className="rounded p-2 text-content/40 hover:bg-selection hover:text-content disabled:opacity-40"
-                  aria-label={`Remove ${machine.name}`}
-                  title="Remove connection…"
+                  aria-label={tr("Remove {name}", { name: machine.name })}
+                  title={tr("Remove connection…")}
                   onClick={() => {
                     setError("");
                     setRemoving(machine.id);
@@ -324,11 +331,15 @@ export function ConnectionsSettings() {
               {removing === machine.id && (
                 <div
                   role="group"
-                  aria-label={`Confirm removing ${machine.name}`}
+                  aria-label={tr("Confirm removing {name}", {
+                    name: machine.name,
+                  })}
                   className="flex flex-col gap-3 border-t border-stroke bg-content/3 px-4 py-4 text-[12px] leading-relaxed text-content/60"
                 >
                   <p className="text-[13px] font-medium text-content">
-                    Remove {machine.name} from this desktop?
+                    {tr("Remove {name} from this desktop?", {
+                      name: machine.name,
+                    })}
                   </p>
                   <p>
                     This closes this desktop’s connection to the machine. It
@@ -358,21 +369,21 @@ export function ConnectionsSettings() {
                       disabled={revoking}
                       onClick={() => void remove(machine, true)}
                     >
-                      Revoke access and remove
+                      {tr("Revoke access and remove")}
                     </button>
                     <button
                       className={button}
                       disabled={revoking}
                       onClick={() => void remove(machine, false)}
                     >
-                      Remove from this desktop only
+                      {tr("Remove from this desktop only")}
                     </button>
                     <button
                       className="px-3 py-2 text-[13px] text-content/50"
                       disabled={revoking}
                       onClick={() => setRemoving(undefined)}
                     >
-                      Cancel
+                      {tr("Cancel")}
                     </button>
                   </div>
                 </div>
@@ -394,13 +405,15 @@ export function ConnectionsSettings() {
           }}
         >
           <div className="flex items-center justify-between">
-            <h3 className="text-[14px] font-medium">Connect through SSH</h3>
+            <h3 className="text-[14px] font-medium">
+              {tr("Connect through SSH")}
+            </h3>
             <span className="rounded bg-selection px-2 py-1 text-[11px] text-content/60">
               SSH
             </span>
           </div>
           <label className="flex flex-col gap-1.5 text-[12px] text-content/65">
-            SSH address
+            {tr("SSH address")}
             <input
               autoFocus
               required
@@ -408,19 +421,19 @@ export function ConnectionsSettings() {
               className={input}
               value={target}
               onChange={(event) => setTarget(event.target.value)}
-              placeholder="user@my-mac-mini or an SSH alias"
+              placeholder={tr("user@my-mac-mini or an SSH alias")}
               autoComplete="off"
               spellCheck={false}
             />
           </label>
           <label className="flex flex-col gap-1.5 text-[12px] text-content/65">
-            Name <span className="sr-only">(optional)</span>
+            {tr("Name")} <span className="sr-only">{tr("(optional)")}</span>
             <input
               disabled={busy}
               className={input}
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="Optional, e.g. Home Mac mini"
+              placeholder={tr("Optional, e.g. Home Mac mini")}
               autoComplete="off"
               autoCorrect="off"
               autoCapitalize="off"
@@ -428,9 +441,9 @@ export function ConnectionsSettings() {
             />
           </label>
           <details className="text-[12px] text-content/50">
-            <summary className="cursor-pointer">Advanced</summary>
+            <summary className="cursor-pointer">{tr("Advanced")}</summary>
             <label className="mt-3 flex max-w-40 flex-col gap-1.5">
-              SSH port
+              {tr("SSH port")}
               <input
                 disabled={busy}
                 type="number"
@@ -439,7 +452,7 @@ export function ConnectionsSettings() {
                 className={input}
                 value={port}
                 onChange={(event) => setPort(event.target.value)}
-                placeholder="From SSH config"
+                placeholder={tr("From SSH config")}
               />
             </label>
           </details>
@@ -469,10 +482,10 @@ export function ConnectionsSettings() {
               className="px-3 py-2 text-[13px] text-content/50"
               onClick={() => setAdding(false)}
             >
-              Cancel
+              {tr("Cancel")}
             </button>
             <button className={button} disabled={busy || !target.trim()}>
-              {busy ? "Connecting…" : "Connect"}
+              {busy ? tr("Connecting…") : tr("Connect")}
             </button>
           </div>
         </form>

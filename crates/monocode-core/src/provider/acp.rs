@@ -83,10 +83,20 @@ pub(super) fn configure(command: &mut Command, request: &Request) -> Result<(), 
         Kind::Cursor => {
             command.arg("acp");
         }
+        Kind::Kova => {
+            command.arg("--acp");
+        }
         Kind::Fx => {
             command.arg("acp");
             if let Some(model) = &request.model {
                 command.args(["--model", model]);
+            }
+        }
+        Kind::Acp => {
+            // A generic server's own configured command line is the launch;
+            // no subcommand is implied.
+            if let Some(server) = super::custom::for_model(request.model.as_deref()) {
+                command.args(&server.args);
             }
         }
         _ => {
@@ -197,16 +207,21 @@ impl Protocol {
         let seconds = if self.probe {
             match (self.request.kind, stage) {
                 (Kind::Devin, Stage::ThoughtProbe) => Some(5),
-                (Kind::Cursor | Kind::Grok | Kind::Antigravity, _) => Some(12),
+                (Kind::Cursor | Kind::Grok | Kind::Antigravity | Kind::Kova, _) => Some(12),
                 (Kind::Hermes, _) => Some(20),
                 (Kind::Devin, _) => Some(30),
+                // A user's own server may cold-start through npx or a JVM.
+                (Kind::Acp, _) => Some(30),
                 _ => None,
             }
         } else {
             match (self.request.kind, stage) {
                 (Kind::Cursor, _) => None,
-                (Kind::Grok | Kind::Fx | Kind::Antigravity, Stage::Initialize) => Some(12),
+                (Kind::Grok | Kind::Fx | Kind::Antigravity | Kind::Kova, Stage::Initialize) => {
+                    Some(12)
+                }
                 (Kind::Hermes | Kind::Devin, Stage::Initialize) => Some(20),
+                (Kind::Acp, Stage::Initialize) => Some(60),
                 (Kind::Grok, Stage::Authenticate) => Some(15),
                 (Kind::Devin, Stage::Authenticate) => {
                     Some(if params["_meta"]["api_key"].is_string() {
@@ -217,8 +232,11 @@ impl Protocol {
                 }
                 (Kind::Devin, Stage::New) if self.probe => Some(30),
                 (_, Stage::New | Stage::Load | Stage::Resume) => Some(45),
-                (Kind::Grok | Kind::Fx | Kind::Antigravity, Stage::Configure) => Some(15),
+                (Kind::Grok | Kind::Fx | Kind::Antigravity | Kind::Kova, Stage::Configure) => {
+                    Some(15)
+                }
                 (Kind::Hermes | Kind::Devin, Stage::Configure) => Some(20),
+                (Kind::Acp, Stage::Configure) => Some(30),
                 (_, Stage::Prompt) => Some(30 * 60),
                 (Kind::Devin, Stage::ThoughtProbe) => Some(5),
                 (Kind::Devin, Stage::DeleteProbe) => Some(30),
@@ -243,6 +261,13 @@ impl Protocol {
     }
     pub(super) fn acp_start(&mut self, stdin: &mut impl Write) -> Result<(), String> {
         let mut params = json!({"protocolVersion":1,"clientInfo":{"name":"monocode","version":env!("CARGO_PKG_VERSION")},"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false,"session":{"configOptions":{"boolean":{}}}}});
+        // Kova declares the same minimal ACP capabilities as its React adapter.
+        if self.request.kind == Kind::Kova {
+            params["clientCapabilities"] = json!({
+                "fs": {"readTextFile": false, "writeTextFile": false},
+                "terminal": false,
+            });
+        }
         if self.request.kind == Kind::Cursor {
             params["clientCapabilities"]["_meta"] = json!({"parameterizedModelPicker":true});
         }
@@ -378,6 +403,13 @@ impl Protocol {
                     "build"
                 }
             }
+            Kind::Kova => {
+                if planning {
+                    "plan"
+                } else {
+                    "agent"
+                }
+            }
             // Cursor's Tauri adapter enforces planning in request_permission;
             // it does not require or change the server's session mode.
             Kind::Cursor => "",
@@ -398,7 +430,15 @@ impl Protocol {
             .cloned()
             .unwrap_or_default();
         let selected_model = self.request.model.as_ref().map(|model| {
-            if kind == Kind::Devin {
+            if kind == Kind::Acp {
+                // The session model carries the server (`acp:<server>[:<model>]`);
+                // the server itself only ever sees the advertised id, and the
+                // bare server row leaves the choice with the server.
+                super::custom::parse_model(model)
+                    .and_then(|(_, advertised)| advertised)
+                    .unwrap_or_default()
+                    .to_owned()
+            } else if kind == Kind::Devin {
                 let (model, spent) = super::devin::model_value(setup, model, settings);
                 self.acp.spent_effort = spent;
                 model
@@ -408,8 +448,12 @@ impl Protocol {
         });
         if let Some(model) = selected_model
             .as_ref()
+            .filter(|model| !(kind == Kind::Acp && model.is_empty()))
             .filter(|model| {
                 !matches!(kind, Kind::Hermes | Kind::Devin) || model.as_str() != "default"
+            })
+            .filter(|model| {
+                !(kind == Kind::Kova && matches!(model.as_str(), "kova:default" | "default"))
             })
             .filter(|model| {
                 !matches!(kind, Kind::Hermes | Kind::Grok)
@@ -423,7 +467,7 @@ impl Protocol {
             }) {
                 let mut choices = Vec::new();
                 config_choices(&option["options"], &mut choices);
-                if kind != Kind::Devin
+                if !matches!(kind, Kind::Devin | Kind::Acp)
                     || choices.is_empty()
                     || choices.iter().any(|choice| choice == model)
                 {
@@ -433,7 +477,12 @@ impl Protocol {
                     ));
                 } else if self.acp.stale_model.as_ref() != Some(model) {
                     self.acp.stale_model = Some(model.clone());
-                    self.acp.notices.push(Event::Status(format!("Devin no longer offers the model \"{model}\"; using its current model. Pick another model to change it.")));
+                    let who = if kind == Kind::Acp {
+                        "This server"
+                    } else {
+                        "Devin"
+                    };
+                    self.acp.notices.push(Event::Status(format!("{who} no longer offers the model \"{model}\"; using its current model. Pick another model to change it.")));
                 }
                 if kind == Kind::Fx && config_id(option) != "model" {
                     self.acp.options.push_back((
@@ -452,6 +501,31 @@ impl Protocol {
                 self.acp.options.push_back((
                     "session/set_model",
                     json!({"sessionId":self.acp.session,"modelId":model}),
+                ));
+            }
+        }
+        if kind == Kind::Acp {
+            // A generic server names its modes whatever it likes; only an id
+            // it advertises is ever sent, and Supervised keeps its defaults.
+            let wants: &[&str] = if planning {
+                &["plan", "ask"]
+            } else {
+                match settings.access {
+                    AccessMode::AutoAcceptEdits => &["accept_edits", "auto_edit"],
+                    AccessMode::FullAccess => &["bypass_permissions", "bypass", "yolo", "dont_ask"],
+                    _ => &[],
+                }
+            };
+            if let Some(mode) = setup["modes"]["availableModes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|m| m["id"].as_str())
+                .find(|id| wants.contains(id))
+            {
+                self.acp.options.push_back((
+                    "session/set_mode",
+                    json!({"sessionId":self.acp.session,"modeId":mode}),
                 ));
             }
         }
@@ -572,13 +646,13 @@ impl Protocol {
             }
             Stage::Load => {
                 let lower = detail.to_lowercase();
-                let devin_missing = lower.contains("unknown session")
+                let session_missing = lower.contains("unknown session")
                     || lower.contains("no such session")
                     || (lower.contains("session") && lower.contains("not found"));
                 let replace = match kind {
                     Kind::Cursor | Kind::Grok | Kind::Fx | Kind::Hermes => true,
                     Kind::Antigravity => !timed_out,
-                    Kind::Devin => !timed_out && devin_missing,
+                    Kind::Devin | Kind::Kova | Kind::Acp => !timed_out && session_missing,
                     _ => false,
                 };
                 if replace {
@@ -607,6 +681,35 @@ impl Protocol {
                         );
                     }
                     return self.acp_next(stdin);
+                }
+                // Kova's React adapter falls back from a config option to the
+                // legacy model method and ignores unsupported config options.
+                // A generic server is treated the same way: controls it does
+                // not want are skipped, never fatal.
+                if matches!(kind, Kind::Kova | Kind::Acp) {
+                    if method == "session/set_config_option"
+                        && self.acp.pending_params["value"]
+                            == self
+                                .request
+                                .model
+                                .as_deref()
+                                .map(Value::from)
+                                .unwrap_or(Value::Null)
+                    {
+                        return self.acp_send(
+                            Stage::Configure,
+                            "session/set_model",
+                            json!({"sessionId":self.acp.session,"modelId":self.request.model}),
+                            stdin,
+                        );
+                    }
+                    if !timed_out
+                        && !["timed out", "not running", "exited", "closed", "pipe"]
+                            .iter()
+                            .any(|marker| detail.to_lowercase().contains(marker))
+                    {
+                        return self.acp_next(stdin);
+                    }
                 }
                 // Grok/fx tolerate unsupported configuration methods; broken
                 // transports and request timeouts still retire the child.
@@ -1462,6 +1565,40 @@ mod tests {
             }
             assert!(p.done);
         }
+    }
+    #[test]
+    fn kova_starts_the_worker_with_its_minimal_acp_handshake() {
+        let mut p = protocol(Kind::Kova);
+        let mut command = std::process::Command::new("kova-worker");
+        configure(&mut command, &p.request).unwrap();
+        assert!(command.get_args().any(|arg| arg == "--acp"));
+
+        let mut out = Vec::new();
+        p.acp_start(&mut out).unwrap();
+        let init = last(&mut out);
+        assert_eq!(
+            init["params"]["clientCapabilities"],
+            json!({"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false})
+        );
+    }
+    #[test]
+    fn kova_maps_planning_to_the_plan_mode_and_reads_commands_from_initialize() {
+        let mut p = protocol(Kind::Kova);
+        p.acp.session = "s".into();
+        p.request.settings.plan = true;
+        let setup = json!({"modes":{"availableModes":[{"id":"agent"},{"id":"plan"},{"id":"ask"}]}});
+        p.acp_options(&setup).unwrap();
+        assert_eq!(p.acp.mode, Some("plan"));
+
+        let commands = p
+            .command_updates(&json!({"result":{"availableCommands":[
+                {"name":"init","description":"Initialize a project"},
+                {"name":"view"}
+            ]}}))
+            .unwrap();
+        assert_eq!(commands.len(), 2);
+        assert_eq!(commands[0].name, "init");
+        assert_eq!(commands[0].invocation, "init");
     }
     #[test]
     fn hermes_sends_only_an_advertised_reasoning_effort() {

@@ -4,6 +4,7 @@
 //! running, and a hidden window drops off the taskbar, so without this the
 //! windows would be unreachable.
 
+use crate::menu::menu_label;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::AppHandle;
@@ -12,8 +13,8 @@ const SHOW: &str = "tray_show";
 const QUIT: &str = "tray_quit";
 
 pub fn install(app: &AppHandle) -> tauri::Result<()> {
-    let show = MenuItemBuilder::with_id(SHOW, "Show MonoCode").build(app)?;
-    let quit = MenuItemBuilder::with_id(QUIT, "Quit MonoCode").build(app)?;
+    let show = MenuItemBuilder::with_id(SHOW, menu_label("Show MonoCode")).build(app)?;
+    let quit = MenuItemBuilder::with_id(QUIT, menu_label("Quit MonoCode")).build(app)?;
     let menu = MenuBuilder::new(app).items(&[&show, &quit]).build()?;
 
     let mut tray = TrayIconBuilder::with_id("main")

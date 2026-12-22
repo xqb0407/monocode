@@ -36,6 +36,13 @@ import {
   type ReactNode,
 } from "react";
 import { HarnessIcon } from "../../sessions/ui/HarnessIcon";
+import { useT, useLanguagePreference } from "../../../shared/i18n/useT";
+import {
+  getLanguage,
+  setLanguagePreference,
+  t as translate,
+  type LanguagePreference,
+} from "../../../shared/i18n";
 import {
   ColorPickerPopover,
   ColorSwatchRow,
@@ -515,6 +522,7 @@ export function SettingsView({
     collapsedProjectRailMode,
     onCollapsedProjectRailModeChange,
   );
+  const t = useT();
 
   useEffect(() => setRevealed(anchor), [anchor, notificationSettingsRequest]);
 
@@ -564,12 +572,12 @@ export function SettingsView({
           inTitleBar ? "pr-3 pl-1" : "px-3"
         }`}
       >
-        <span className="shrink-0 text-content/45">Settings</span>
+        <span className="shrink-0 text-content/45">{t("Settings")}</span>
         <span aria-hidden className="shrink-0 text-content/25">
           /
         </span>
         <span className="min-w-0 truncate text-content">
-          {settingsSectionLabel(section)}
+          {t(settingsSectionLabel(section))}
         </span>
       </div>
       <div
@@ -585,7 +593,7 @@ export function SettingsView({
             className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-[12px] text-content/50 hover:bg-content/10 hover:text-content"
           >
             <RotateCcw className="size-3.5" strokeWidth={1.75} />
-            Restore defaults
+            {t("Restore defaults")}
           </button>
         ) : null}
         <SettingsSearch onReveal={onReveal} />
@@ -596,7 +604,7 @@ export function SettingsView({
   return (
     <div
       role="region"
-      aria-label="Settings"
+      aria-label={t("Settings")}
       data-app-settings
       className="flex min-h-0 min-w-0 flex-1 flex-col text-content"
     >
@@ -710,6 +718,7 @@ function SettingsSearch({
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
+  const t = useT();
   const insetLayout = useSyncExternalStore(
     subscribeInsetLayout,
     loadInsetLayout,
@@ -764,8 +773,8 @@ function SettingsSearch({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Search settings"
-          aria-label="Search settings"
+          placeholder={t("Search settings")}
+          aria-label={t("Search settings")}
           aria-expanded={open}
           aria-controls={listId}
           spellCheck={false}
@@ -775,7 +784,7 @@ function SettingsSearch({
         {query ? (
           <button
             type="button"
-            aria-label="Clear settings search"
+            aria-label={t("Clear settings search")}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               setQuery("");
@@ -800,12 +809,12 @@ function SettingsSearch({
           }}
           id={listId}
           role="listbox"
-          aria-label="Settings search results"
+          aria-label={t("Settings search results")}
           className="overflow-y-auto overscroll-contain p-1"
         >
           {results.length === 0 ? (
             <p className="px-2 py-1.5 text-[12px] text-content/45">
-              No matching settings
+              {t("No matching settings")}
             </p>
           ) : (
             results.map((result, index) => (
@@ -823,9 +832,11 @@ function SettingsSearch({
                     : "text-content hover:bg-content/5"
                 }`}
               >
-                <span className="min-w-0 flex-1 truncate">{result.label}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  {t(result.label)}
+                </span>
                 <span className="shrink-0 text-[11px] text-content/40">
-                  {result.settingId ? result.sectionLabel : "Page"}
+                  {result.settingId ? t(result.sectionLabel) : t("Page")}
                 </span>
               </button>
             ))
@@ -862,6 +873,16 @@ function GeneralPage({
   const [quickComposerError, setQuickComposerError] = useState<string | null>(
     null,
   );
+  const languagePreference = useLanguagePreference();
+
+  const onLanguagePreference = (next: LanguagePreference) => {
+    setLanguagePreference(next);
+    if (IS_MAC) {
+      void invoke("menu_set_language", { language: getLanguage() }).catch(
+        () => {},
+      );
+    }
+  };
 
   // The user may flip the switch in System Settings and come back: re-read
   // the OS state whenever the window regains focus while the toggle is on.
@@ -925,6 +946,28 @@ function GeneralPage({
 
   return (
     <>
+      <Group
+        title="Language"
+        description="Choose the language MonoCode uses. Follow system uses your computer's language when it is supported."
+      >
+        <Row
+          id="language"
+          label="Language"
+          description="Applies to the interface right away. Technical names such as model and provider names stay as they are."
+        >
+          <Segmented
+            label="Language"
+            value={languagePreference}
+            options={[
+              { value: "system", label: "Follow system" },
+              { value: "zh-CN", label: "简体中文" },
+              { value: "en", label: "English" },
+            ]}
+            onChange={onLanguagePreference}
+          />
+        </Row>
+      </Group>
+
       <Group
         title="Alerts"
         description="How MonoCode reaches you while you are looking somewhere else."
@@ -1818,7 +1861,9 @@ function LinearSettings() {
       ) : null}
       {connected && teams.length > 0 ? (
         <div className="border-b border-content/5 px-4 py-3.5 last:border-b-0">
-          <div className="text-[13px] font-medium text-content">Teams</div>
+          <div className="text-[13px] font-medium text-content">
+            {translate("Teams")}
+          </div>
           <p className="mt-1 text-[12px] leading-relaxed text-content/45">
             Unchecked teams stay out of the inbox.
           </p>
@@ -2583,7 +2628,7 @@ function ChatBackgroundCard({
               ) : (
                 <ImagePlus className="size-5" aria-hidden />
               )}
-              <span className="text-[12px]">Choose an image</span>
+              <span className="text-[12px]">{translate("Choose an image")}</span>
             </button>
           )}
         </div>
@@ -2974,9 +3019,9 @@ function KeybindingsPage() {
       }
     >
       <div className="flex items-center border-b border-stroke bg-content/5 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-content/40">
-        <span className="min-w-0 flex-1">Command</span>
-        <span className="w-40 shrink-0">Keybinding</span>
-        <span className="w-28 shrink-0">When</span>
+        <span className="min-w-0 flex-1">{translate("Command")}</span>
+        <span className="w-40 shrink-0">{translate("Keybinding")}</span>
+        <span className="w-28 shrink-0">{translate("When")}</span>
       </div>
       {rows.length === 0 ? (
         <p className="px-4 py-3 text-[12px] text-content/45">
@@ -3903,7 +3948,7 @@ function ProviderAccountEditor({
         className="flex items-center pr-1 h-8 min-w-0 flex-1 overflow-hidden rounded-md border border-content/10 bg-content/[0.04] focus-within:border-accent/45"
       >
         <label className="h-full min-w-0 flex-1">
-          <span className="sr-only">Account name</span>
+          <span className="sr-only">{translate("Account name")}</span>
           <input
             autoFocus
             type="text"
@@ -4008,14 +4053,20 @@ function ProviderRow({
           <ProviderBinaryControl provider={harness} />
           {isDefault ? (
             <span className="rounded-full bg-content/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-content/60">
-              Default
+              {translate("Default")}
             </span>
           ) : null}
         </span>
       }
       description={
         available
-          ? `${models.length} ${models.length === 1 ? "model" : "models"} available.`
+          ? harness === "kova" && !hasLiveCatalog(harness)
+            ? "Kova has no models yet. Sign in to Kova and add a model there, then reopen this page."
+            : models.length === 1
+              ? translate("{count} model available.", { count: 1 })
+              : translate("{count} models available.", {
+                  count: models.length,
+                })
           : harnessUnavailableHint(harness)
       }
     >
@@ -4375,14 +4426,15 @@ function PageHeader({
   title: string;
   description: string;
 }) {
+  const t = useT();
   return (
     <header className="pb-4">
       <h1 className="text-[20px] font-semibold leading-tight text-content">
-        {title}
+        {t(title)}
       </h1>
       {description ? (
         <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-content/45">
-          {description}
+          {t(description)}
         </p>
       ) : null}
     </header>
@@ -4409,6 +4461,7 @@ function Group({
 }) {
   const revealed = useContext(RevealedSetting);
   const flash = id != null && revealed === id;
+  const t = useT();
 
   return (
     <section
@@ -4418,10 +4471,12 @@ function Group({
     >
       <div className="flex items-end gap-4 pb-2.5">
         <div className="min-w-0 flex-1">
-          <h2 className="text-[13px] font-semibold text-content">{title}</h2>
+          <h2 className="text-[13px] font-semibold text-content">
+            {typeof title === "string" ? t(title) : title}
+          </h2>
           {description ? (
             <p className="mt-1 text-[12px] leading-relaxed text-content/45">
-              {description}
+              {t(description)}
             </p>
           ) : null}
         </div>
@@ -4452,6 +4507,7 @@ function Row({
 }) {
   const revealed = useContext(RevealedSetting);
   const flash = id != null && revealed === id;
+  const t = useT();
 
   return (
     <div
@@ -4462,10 +4518,12 @@ function Row({
       }`}
     >
       <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-medium text-content">{label}</div>
+        <div className="text-[13px] font-medium text-content">
+          {typeof label === "string" ? t(label) : label}
+        </div>
         {description ? (
           <p className="mt-1 text-[12px] leading-relaxed text-content/45">
-            {description}
+            {t(description)}
           </p>
         ) : null}
       </div>
@@ -4489,10 +4547,11 @@ function Segmented<T extends string>({
   onChange: (value: T) => void;
   optionIdPrefix?: string;
 }) {
+  const t = useT();
   return (
     <div
       role="radiogroup"
-      aria-label={label}
+      aria-label={t(label)}
       className="inline-grid max-w-full shrink-0 gap-0.5 rounded-md border border-content/10 p-0.5 text-[12px]"
       style={{
         gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))`,
@@ -4516,7 +4575,7 @@ function Segmented<T extends string>({
               : "text-content/50 hover:text-content"
           }`}
         >
-          {option.label}
+          {t(option.label)}
         </button>
       ))}
     </div>
@@ -4542,6 +4601,7 @@ function Slider({
   onChange: (value: number) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   return (
     <div
       className={`flex w-56 max-w-full items-center gap-3 ${disabled ? "opacity-40" : ""}`}
@@ -4555,7 +4615,7 @@ function Slider({
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={value}
-        aria-label={label}
+        aria-label={t(label)}
         disabled={disabled}
         className="sidebar-opacity-slider min-w-0 flex-1 disabled:cursor-not-allowed"
         onChange={(event) => onChange(Number(event.target.value))}
@@ -4680,11 +4740,12 @@ function Toggle({
   onChange: (on: boolean) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   return (
     <button
       type="button"
       role="switch"
-      aria-label={label}
+      aria-label={t(label)}
       aria-checked={on}
       disabled={disabled}
       onClick={() => {
@@ -4730,6 +4791,7 @@ function Select({
   const activeOption = useRef<HTMLButtonElement>(null);
   const listId = useId();
   const selected = options.find((option) => option.value === value);
+  const t = useT();
   const activeId =
     options[active] != null ? `${listId}-opt-${active}` : undefined;
 
@@ -4799,7 +4861,7 @@ function Select({
       <button
         type="button"
         ref={trigger}
-        aria-label={`${label}: ${selected?.label ?? value}`}
+        aria-label={`${t(label)}: ${selected ? t(selected.label) : value}`}
         aria-expanded={open}
         aria-haspopup="listbox"
         onClick={() => setOpen((prev) => !prev)}
@@ -4812,7 +4874,7 @@ function Select({
             </span>
           ) : null}
           <span className="min-w-0 truncate">
-            {selected ? selected.label : value}
+            {selected ? t(selected.label) : value}
           </span>
         </span>
         <ChevronDown
@@ -4833,7 +4895,7 @@ function Select({
             if (reason === "escape") trigger.current?.focus();
           }}
           role="listbox"
-          aria-label={label}
+          aria-label={t(label)}
           aria-activedescendant={activeId}
           tabIndex={-1}
           onKeyDown={onMenuKey}
@@ -4865,7 +4927,9 @@ function Select({
                     {option.icon}
                   </span>
                 ) : null}
-                <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  {t(option.label)}
+                </span>
                 {isSelected ? (
                   <Check className="size-3.5 shrink-0" strokeWidth={2.25} />
                 ) : null}

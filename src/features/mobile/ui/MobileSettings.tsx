@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
+import { t as tr } from "../../../shared/i18n";
 import QRCode from "qrcode";
 import { Plus, SmartPhone, Trash2 } from "../../../shared/ui/icons";
 import { PairPhoneDialog } from "./PairPhoneDialog";
@@ -44,7 +45,7 @@ export function MobileSettings() {
     const load = async () => {
       try {
         const next = await invoke<Status>("mobile_status");
-        if (!next) throw new Error("Desktop mobile service is unavailable");
+        if (!next) throw new Error(tr("Desktop mobile service is unavailable"));
         if (!disposed) {
           if (initial) setRemote(next.remoteAddress);
           initial = false;
@@ -206,13 +207,15 @@ export function MobileSettings() {
                   <div className="truncate text-[13px] font-medium">
                     {device.name}
                   </div>
-                  <div className="mt-1 text-[12px] text-content/50">Paired</div>
+                  <div className="mt-1 text-[12px] text-content/50">
+                    {tr("Paired")}
+                  </div>
                 </div>
                 <button
                   disabled={busy}
                   className="rounded p-2 text-content/40 hover:bg-selection hover:text-content disabled:opacity-40"
                   aria-label={`Remove ${device.name}`}
-                  title="Remove phone…"
+                  title={tr("Remove phone…")}
                   onClick={() => {
                     setError("");
                     setRemoving(device.id);
@@ -287,7 +290,9 @@ export function MobileSettings() {
 
       {status ? (
         <details className="text-[12px] text-content/45">
-          <summary className="cursor-pointer">Connect away from home</summary>
+          <summary className="cursor-pointer">
+            {tr("Connect away from home")}
+          </summary>
           <div className="mt-4 flex flex-col gap-3 leading-relaxed">
             <p>
               On the same Wi-Fi, phones connect without any setup. To reach this
@@ -309,15 +314,17 @@ export function MobileSettings() {
             </label>
             <p>{status.routerStatus}</p>
             <div className="flex flex-col gap-1.5 text-content/65">
-              Remote address
+              {tr("Remote address")}
               <div className="flex gap-2">
                 <input
                   type="text"
-                  aria-label="Remote address"
+                  aria-label={tr("Remote address")}
                   className={input}
                   value={remote}
                   onChange={(event) => setRemote(event.target.value)}
-                  placeholder="Public hostname or VPN IP, optionally :port"
+                  placeholder={tr(
+                    "Public hostname or VPN IP, optionally :port",
+                  )}
                   autoCapitalize="none"
                   spellCheck={false}
                 />

@@ -358,6 +358,9 @@ impl Shell {
             self.invalidate_chrome(cx);
         }
         monocode_core::cli::initialize(&self.workspace.preferences.binary_paths);
+        if monocode_core::provider::custom::set(&self.workspace.preferences.custom_servers) {
+            monocode_core::catalog::invalidate_all(monocode_core::provider::Kind::Acp);
+        }
         self.keep_visible_idle_agents(cx);
         monocode_core::provider::configure_idle_agents(
             self.workspace.preferences.idle_agents as usize,
@@ -369,6 +372,9 @@ impl Shell {
             let prefs = self.workspace.preferences.clone();
             monos.update(cx, |m, cx| m.set_preferences(prefs, cx));
         }
+        // Re-resolve the UI language before anything re-reads copy, so the
+        // settings surface and the app menu rebuild in the new language.
+        crate::i18n::configure(&self.workspace.preferences.language);
         crate::settings::apply_keybindings(&self.workspace.preferences, cx);
         // After the keymap, so the menu shows rebound shortcuts.
         crate::app_menu::install(&self.workspace.preferences, cx);

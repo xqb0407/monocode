@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 mod acp;
 mod commands;
+pub mod custom;
 pub use commands::{
     compact, discover_commands, native_invocation, native_prompt, prepare_prompt, supports_compact,
     NativeCommand, NativeSubcommand,
@@ -143,9 +144,19 @@ pub fn resolve(kind: Kind) -> Option<PathBuf> {
     resolve_auto(kind)
 }
 pub fn resolve_auto(kind: Kind) -> Option<PathBuf> {
+    if kind == Kind::Kova {
+        if let Some(path) = std::env::var_os("KOVA_WORKER_PATH").filter(|s| !s.is_empty()) {
+            return Some(path.into());
+        }
+    }
     let key = format!("MONOCODE_{}_BINARY", kind.id().to_uppercase());
     if let Some(path) = std::env::var_os(key).filter(|s| !s.is_empty()) {
         return Some(path.into());
+    }
+    if kind == Kind::Acp {
+        // Custom ACP servers are registered in Settings. The first one backs
+        // availability; launches pick the exact server through the model id.
+        return custom::default().map(|server| custom::resolve_command(&server));
     }
     let mut candidates: Vec<PathBuf> = Some(std::ffi::OsString::from(
         crate::scm::shell::gui_search_path(),
@@ -187,6 +198,33 @@ pub fn resolve_auto(kind: Kind) -> Option<PathBuf> {
         }
         #[cfg(windows)]
         candidates.push(home.join("AppData/Roaming/npm").join(kind.binary_name()));
+    }
+    if kind == Kind::Kova {
+        #[cfg(target_os = "macos")]
+        {
+            candidates
+                .push("/Applications/Kova.app/Contents/Resources/binaries/kova-worker".into());
+            candidates
+                .push("/Applications/Kova Dev.app/Contents/Resources/binaries/kova-worker".into());
+            if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+                candidates.push(
+                    home.join("Applications/Kova.app/Contents/Resources/binaries/kova-worker"),
+                );
+                candidates.push(
+                    home.join("Applications/Kova Dev.app/Contents/Resources/binaries/kova-worker"),
+                );
+            }
+        }
+        #[cfg(windows)]
+        if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+            candidates.push(local.join("Programs/Kova/resources/binaries/kova-worker.exe"));
+            candidates.push(local.join("Kova/resources/binaries/kova-worker.exe"));
+        }
+        #[cfg(target_os = "linux")]
+        {
+            candidates.push("/opt/Kova/resources/binaries/kova-worker".into());
+            candidates.push("/usr/lib/kova/resources/binaries/kova-worker".into());
+        }
     }
     for dir in [
         "/opt/homebrew/bin",
@@ -1337,7 +1375,13 @@ pub fn run_text(mut request: Request, cancel: Arc<AtomicBool>) -> Result<String,
     Ok(output)
 }
 
-pub(crate) fn catalog_for(kind: Kind, account: crate::accounts::Profile) -> Result<Value, String> {
+/// Probe a provider for its model catalog. `model` selects a custom ACP
+/// server (`bind_request` swaps in its binary); other kinds pass `None`.
+pub(crate) fn catalog_for(
+    kind: Kind,
+    account: crate::accounts::Profile,
+    model: Option<String>,
+) -> Result<Value, String> {
     let binary = resolve(kind).ok_or_else(|| kind.unavailable_hint())?;
     let cwd = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
@@ -1350,7 +1394,7 @@ pub(crate) fn catalog_for(kind: Kind, account: crate::accounts::Profile) -> Resu
             cwd,
             prompt: String::new(),
             provider_id: None,
-            model: None,
+            model,
             settings: Settings {
                 account,
                 access: AccessMode::ReadOnly,
@@ -1376,7 +1420,7 @@ fn run_process(
 }
 
 fn run_operation(
-    request: Request,
+    mut request: Request,
     cancel: Arc<AtomicBool>,
     controls: Option<mpsc::Receiver<Control>>,
     probe: bool,
@@ -1387,6 +1431,8 @@ fn run_operation(
     if cancel.load(Ordering::Relaxed) {
         return Err("Stopped".into());
     }
+    // A generic launch targets one of the registered custom servers.
+    custom::bind_request(&mut request);
     if request.kind == Kind::OpenCode {
         return opencode::run(request, cancel, controls, probe, compact, emit);
     }
@@ -1890,6 +1936,19 @@ mod tests {
             model: None,
             settings: Default::default(),
         })
+    }
+    #[test]
+    fn resolves_kova_worker_from_the_installed_bundle() {
+        let installed = Path::new("/Applications/Kova.app/Contents/Resources/binaries/kova-worker");
+        if !installed.exists() {
+            return;
+        }
+        let resolved = resolve_auto(Kind::Kova).expect("installed Kova worker should resolve");
+        assert_eq!(
+            resolved.file_name().and_then(|name| name.to_str()),
+            Some("kova-worker")
+        );
+        assert!(resolved.exists());
     }
     #[test]
     fn codex_file_changes_retain_every_edited_path() {

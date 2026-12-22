@@ -1,4 +1,5 @@
 import type { IconComponent } from "../../shared/ui/icons";
+import { useT } from "../../shared/i18n/useT";
 
 type Props = {
   label: string;
@@ -23,6 +24,7 @@ export function RailAction({
   shortcut,
   ariaLabel,
 }: Props) {
+  const t = useT();
   return (
     <button
       type="button"
@@ -54,7 +56,7 @@ export function RailAction({
           : undefined
       }
       disabled={!onClick}
-      aria-label={ariaLabel ?? label}
+      aria-label={ariaLabel ? t(ariaLabel) : t(label)}
       className={`relative flex w-full items-center gap-2 rounded-md px-2 h-8  text-left ${
         active
           ? "bg-selection text-content"
@@ -74,7 +76,7 @@ export function RailAction({
         strokeWidth={1.75}
       />
       <span className="min-w-0 flex-1 truncate text-sm font-medium leading-tight">
-        {label}
+        {t(label)}
       </span>
       {dot ? (
         <span aria-hidden className="size-2 shrink-0 rounded-full bg-accent" />
@@ -102,12 +104,13 @@ export function RailSearch({
   shortcut?: string;
   ariaLabel?: string;
 }) {
+  const t = useT();
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={!onClick}
-      aria-label={ariaLabel ?? label}
+      aria-label={ariaLabel ? t(ariaLabel) : t(label)}
       className={`relative flex w-full items-center gap-2 rounded-md border border-content/8 px-1.5 shadow-sm h-8 text-left ${
         active
           ? "bg-selection text-content"
@@ -116,7 +119,7 @@ export function RailSearch({
     >
       <Icon className="size-4 shrink-0 opacity-70" strokeWidth={1.75} />
       <span className="min-w-0 flex-1 truncate text-sm font-medium leading-tight">
-        {label}
+        {t(label)}
       </span>
       {shortcut ? (
         <span aria-hidden className="shrink-0 text-[11px] text-content/40">

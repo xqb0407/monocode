@@ -98,6 +98,14 @@ pub fn inspect(kind: Kind, path: Option<&str>) -> Result<Inspection, String> {
     if !path.is_file() {
         return Err("CLI executable does not exist.".into());
     }
+    // ACP-only workers are servers, not version-printing CLIs. Tauri reports
+    // the same label in Settings → Providers.
+    if matches!(kind, Kind::Antigravity | Kind::Kova) {
+        return Ok(Inspection {
+            path,
+            version: "ACP server".into(),
+        });
+    }
     let cwd = crate::scm::shell::dirs_home()
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("/"));

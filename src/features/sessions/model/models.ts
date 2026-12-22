@@ -206,6 +206,12 @@ export const MODELS: AgentModel[] = [
     name: "Adaptive",
     nativeId: "adaptive",
   },
+  {
+    id: "kova:default",
+    harness: "kova",
+    name: "Configured model",
+    nativeId: "",
+  },
 ];
 
 export const DEFAULT_MODEL_ID: Record<HarnessId, string> = {
@@ -220,6 +226,7 @@ export const DEFAULT_MODEL_ID: Record<HarnessId, string> = {
   hermes: "hermes:default",
   antigravity: "antigravity:gemini-3.8-flash-high",
   devin: "devin:adaptive",
+  kova: "kova:default",
 };
 
 const FAVORITES_KEY = "monocode.favoriteModels";
@@ -250,6 +257,7 @@ const HARNESS_ORDER: HarnessId[] = [
   "hermes",
   "antigravity",
   "devin",
+  "kova",
 ];
 
 const EMPTY_MODELS: AgentModel[] = [];

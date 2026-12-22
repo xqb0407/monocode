@@ -1,6 +1,6 @@
 import { promptBlocks, type PromptContentBlock } from "../../../../features/sessions/model/attachments";
 import type { AgentModel, ModelSetting, ModelSettingChoice } from "../../../../features/sessions/model/models";
-import type { Attachment, RuntimeMode, ToolPreview } from "../../../../features/sessions/model/session";
+import type { Attachment, HarnessId, RuntimeMode, ToolPreview } from "../../../../features/sessions/model/session";
 import { normalizeTaskListStatus } from "../../../../features/sessions/model/taskList";
 import type { ApprovalDecision, HarnessEvent } from "../../core/types";
 import {
@@ -245,7 +245,10 @@ export function eventsFromAcpUpdate(params: unknown): HarnessEvent[] {
 }
 
 /** Discover models and reasoning controls from standard ACP session config. */
-export function modelsFromSessionNew(raw: unknown): AgentModel[] {
+export function modelsFromSessionNew(
+  raw: unknown,
+  harness: HarnessId = "antigravity",
+): AgentModel[] {
   const rec = asRecord(raw);
   const options = Array.isArray(rec?.configOptions) ? rec.configOptions : [];
   const modelId = extractModelConfigId(readConfigOptions(options));
@@ -276,8 +279,8 @@ export function modelsFromSessionNew(raw: unknown): AgentModel[] {
     return value ? [{ value, label: String(model?.name ?? value) }] : [];
   });
   return [...new Map(models.map(({ value, label }) => [value, {
-    id: `antigravity:${value}`,
-    harness: "antigravity" as const,
+    id: `${harness}:${value}`,
+    harness,
     name: label,
     nativeId: value,
     ...(settings.length > 0 ? { settings } : {}),

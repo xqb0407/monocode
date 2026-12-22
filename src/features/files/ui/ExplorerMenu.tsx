@@ -10,6 +10,7 @@ import {
 import { LAYER } from "../../../shared/lib/layers";
 import { Check, ChevronRight } from "../../../shared/ui/icons";
 import { Popover } from "../../../shared/ui/Popover";
+import { useT } from "../../../shared/i18n/useT";
 
 type MenuAction = {
   kind: "item";
@@ -74,6 +75,7 @@ export function ExplorerMenu({
 }: Props) {
   const menuId = useId();
   const menuRef = useRef<HTMLDivElement>(null);
+  const t = useT();
   const submenuRef = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [active, setActive] = useState(() => itemIndexAt(items, 0, 1));
@@ -244,10 +246,10 @@ export function ExplorerMenu({
         }`}
       >
         <span className="min-w-0 flex-1">
-          <span className="block truncate">{item.label}</span>
+          <span className="block truncate">{t(item.label)}</span>
           {item.description ? (
             <span className="mt-1 block text-[11px] leading-snug text-content/50">
-              {item.description}
+              {t(item.description)}
             </span>
           ) : null}
         </span>
@@ -286,7 +288,7 @@ export function ExplorerMenu({
         data-explorer-menu={menuId}
         role="menu"
         tabIndex={-1}
-        aria-label={ariaLabel}
+        aria-label={t(ariaLabel)}
         aria-activedescendant={`${menuId}-${active}`}
         onKeyDown={onMenuKey}
         onContextMenu={(e) => e.preventDefault()}

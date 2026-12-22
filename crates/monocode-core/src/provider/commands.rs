@@ -102,7 +102,11 @@ pub(super) fn parse_commands(kind: Kind, rows: &Value) -> Vec<NativeCommand> {
                     })
                     .map(str::to_owned)
                     .collect(),
-                input_hint: row["input"]["hint"].as_str().map(str::to_owned),
+                input_hint: row["input"]["hint"]
+                    .as_str()
+                    .or_else(|| row["inputSchema"]["hint"].as_str())
+                    .or_else(|| row["input"]["properties"]["args"]["description"].as_str())
+                    .map(str::to_owned),
                 subcommands: row["subcommands"]
                     .as_array()
                     .into_iter()
@@ -133,6 +137,7 @@ pub fn supports_compact(kind: Kind) -> bool {
             | Kind::Grok
             | Kind::Devin
             | Kind::OpenCode
+            | Kind::Kova
     )
 }
 
@@ -186,6 +191,15 @@ impl Protocol {
             if self.request.kind == Kind::Claude && v["type"] == "system" && v["subtype"] == "init"
             {
                 v.get("slash_commands")?
+            } else if self.request.kind == Kind::Kova
+                && (v["result"].get("availableCommands").is_some()
+                    || v["result"].get("available_commands").is_some())
+            {
+                // Kova advertises its slash commands in initialize as well as
+                // session/update, before any prompt has started.
+                v["result"]
+                    .get("availableCommands")
+                    .or_else(|| v["result"].get("available_commands"))?
             } else if self.request.kind.is_acp() {
                 let params = v.get("params")?;
                 let update = params.get("update").unwrap_or(params);

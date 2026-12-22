@@ -2,6 +2,7 @@
 //! Segmented, Slider, Select and SecondaryButton, at their Tailwind metrics.
 use super::{SettingsView, SliderKind};
 use crate::{
+    i18n::t,
     popover::{Align, Anchor, AnchorSlot, Side, popover},
     theme::*,
 };
@@ -25,7 +26,8 @@ pub(super) fn accent(alpha: f32) -> Hsla {
     color
 }
 
-/// PageHeader: the page's title and what it is for.
+/// PageHeader: the page's title and what it is for. Its copy is looked up
+/// here, so pages keep passing their English source literals.
 pub(super) fn page_header(title: &'static str, description: &'static str) -> Div {
     div()
         .debug_selector(|| "settings-page-header".into())
@@ -36,7 +38,7 @@ pub(super) fn page_header(title: &'static str, description: &'static str) -> Div
                 .line_height(px(25.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(content(1.))
-                .child(title),
+                .child(t(title)),
         )
         .child(
             div()
@@ -45,7 +47,7 @@ pub(super) fn page_header(title: &'static str, description: &'static str) -> Div
                 .text_size(px(13.))
                 .line_height(px(21.125))
                 .text_color(content(0.45))
-                .child(description),
+                .child(t(description)),
         )
 }
 
@@ -413,7 +415,7 @@ impl SettingsView {
         div()
             .id(SharedString::from(format!("segmented-{id}")))
             .role(Role::RadioGroup)
-            .aria_label(label)
+            .aria_label(t(label))
             .grid()
             .grid_cols(options.len() as u16)
             .flex_shrink_0()
@@ -431,7 +433,7 @@ impl SettingsView {
                     .id(SharedString::from(format!("segmented-{id}-{option}")))
                     .debug_selector(move || format!("settings-{id}-{option}"))
                     .role(Role::RadioButton)
-                    .aria_label(text.to_owned())
+                    .aria_label(t(text))
                     .aria_selected(selected)
                     .min_w_0()
                     .flex()
@@ -449,7 +451,7 @@ impl SettingsView {
                                 .hover(|s| s.text_color(content(1.)))
                         }
                     })
-                    .child(text.to_owned())
+                    .child(t(text))
                     .on_click(cx.listener(move |this, _, _, cx| change(this, option, cx)))
             }))
             .into_any_element()
@@ -595,7 +597,7 @@ impl SettingsView {
                     .id(SharedString::from(format!("select-{id}")))
                     .debug_selector(move || format!("settings-select-{id}"))
                     .role(Role::ComboBox)
-                    .aria_label(format!("{label}: {trigger_label}"))
+                    .aria_label(format!("{}: {trigger_label}", t(label)))
                     .aria_expanded(open)
                     .relative()
                     .w_full()
@@ -871,9 +873,9 @@ impl SettingsView {
         label: &'static str,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        secondary_button(id, label, false, self.discovery_loading)
+        secondary_button(id, t(label), false, self.discovery_loading)
             .child(icon("refresh-cw", 14.))
-            .child(label)
+            .child(t(label))
             .when(!self.discovery_loading, |d| {
                 d.on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
             })

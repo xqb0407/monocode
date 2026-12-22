@@ -236,6 +236,9 @@ pub(crate) struct SettingsView {
     management_generation: u64,
     binary_anchors: RefCell<HashMap<monocode_core::provider::Kind, AnchorSlot>>,
     mcp_show_all: bool,
+    /// The custom ACP server id a Test probe is running for, and its last result.
+    custom_testing: Option<String>,
+    custom_test: Option<(String, String)>,
     mcp_remove_scopes: HashMap<String, String>,
     mcp_busy: bool,
     mcp_health: Option<Task<()>>,
@@ -386,6 +389,8 @@ impl SettingsView {
             management_generation: 0,
             binary_anchors: RefCell::default(),
             mcp_show_all: false,
+            custom_testing: None,
+            custom_test: None,
             mcp_remove_scopes: HashMap::new(),
             mcp_busy: false,
             mcp_health: None,

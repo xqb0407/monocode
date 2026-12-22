@@ -14,6 +14,7 @@ import {
   shortcutTokens,
 } from "../../quick-composer/model/quickComposerShortcut";
 import { readFlag, writeFlag } from "./storageFlags";
+import { t } from "../../../shared/i18n";
 
 const SECTION_KEY = "monocode.settingsSection";
 
@@ -175,6 +176,12 @@ export type SettingsEntry = {
 };
 
 export const SETTINGS_INDEX: SettingsEntry[] = [
+  {
+    id: "language",
+    section: "general",
+    label: "Language",
+    keywords: "language locale chinese english 语言 中文 界面",
+  },
   {
     id: "mobile-access",
     section: "connections",
@@ -445,7 +452,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
     section: "providers",
     label: "Agent CLIs",
     keywords:
-      "codex opencode cursor grok pi omp fx hermes antigravity devin binary path",
+      "codex opencode cursor grok pi omp fx hermes antigravity devin kova worker binary path",
   },
   {
     id: "provider-accounts",
@@ -573,7 +580,11 @@ export function searchSettings(
 
   for (const entry of SETTINGS_INDEX) {
     if (hidden.has(entry.id)) continue;
-    const score = matchScore(needle, entry.label, entry.keywords);
+    const score = matchScore(
+      needle,
+      entry.label,
+      `${entry.keywords ?? ""} ${t(entry.label)}`,
+    );
     if (score == null) continue;
     scored.push({
       score,
@@ -590,7 +601,7 @@ export function searchSettings(
     const score = matchScore(
       needle,
       section.label,
-      `${section.description} ${section.keywords ?? ""}`,
+      `${section.description} ${section.keywords ?? ""} ${t(section.label)} ${t(section.description)}`,
     );
     if (score == null) continue;
     scored.push({

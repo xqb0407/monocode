@@ -11,6 +11,8 @@ pub(super) enum Target {
     Worktree,
     DeleteTree(data::Tree),
     ResetMono(super::MonoSetting),
+    /// A generic ACP server: `Some(id)` edits an existing one.
+    CustomServer(Option<String>),
 }
 pub(super) struct Editor {
     pub target: Target,
@@ -43,6 +45,7 @@ impl SettingsView {
             Target::Cli(_) => ("CLI path", "Auto-detected path"),
             Target::Mcp => ("Name (optional with mcpServers)", "my-server"),
             Target::Skill => ("Skill name", "skill-name"),
+            Target::CustomServer(_) => ("Server name", "e.g. Gemini CLI"),
             _ => ("New branch name", "feature/my-task"),
         };
         let name = cx.new(|cx| {
@@ -69,6 +72,24 @@ impl SettingsView {
             });
         }
         let body=cx.new(|cx|Input::multiline_field("JSON configuration", "{\"mcpServers\":{\"my-server\":{\"command\":\"npx\",\"args\":[\"-y\",\"example-mcp\"]}}}",cx));
+        if let Target::CustomServer(existing) = &target {
+            let server = existing
+                .as_deref()
+                .and_then(|id| self.prefs.custom_servers.iter().find(|s| s.id == id))
+                .cloned();
+            if let Some(server) = server {
+                name.update(cx, |input, cx| {
+                    input.set_text(server.label().to_owned(), cx)
+                });
+                let config = serde_json::json!({"command": server.command, "args": server.args});
+                body.update(cx, |input, cx| {
+                    input.set_text(
+                        serde_json::to_string_pretty(&config).unwrap_or_default(),
+                        cx,
+                    )
+                });
+            }
+        }
         let subscriptions = vec![
             cx.subscribe(&name, |_, _, _: &input::Changed, cx| cx.notify()),
             cx.subscribe(&body, |_, _, _: &input::Changed, cx| cx.notify()),
@@ -224,6 +245,10 @@ impl SettingsView {
         let scope = editor.scope.clone();
         let base = editor.base.clone();
         let existing = editor.existing;
+        if let Target::CustomServer(id) = &target {
+            self.save_custom_server(id.clone(), name, body, cx);
+            return;
+        }
         if matches!(target, Target::Worktree | Target::Skill) && name.is_empty() {
             return;
         }
@@ -461,6 +486,18 @@ impl SettingsView {
                 rows.push(form_field("Name (optional with mcpServers)", name, 32.));
                 rows.push(form_field("JSON configuration", body, 140.));
                 rows.push(note("Paste one entry from an mcpServers block, or a single server object with a name above."));
+            }
+            Target::CustomServer(existing) => {
+                rows.push(note(
+                    "Any agent that speaks the Agent Client Protocol over stdio. Monocode runs the standard handshake with no vendor-specific behavior.",
+                ));
+                rows.push(form_field("Server name", name, 32.));
+                rows.push(form_field("Configuration", body, 120.));
+                rows.push(note(if existing.is_some() {
+                    "Change the command or arguments. The server id stays the same, so existing chats keep working."
+                } else {
+                    "JSON with a command and optional args, e.g. {\"command\":\"npx\",\"args\":[\"-y\",\"@zed-industries/claude-code-acp\"]}."
+                }));
             }
             Target::Skill => {
                 rows.push(form_field("Skill name", name, 32.));
@@ -729,6 +766,15 @@ impl SettingsView {
                 }
             }
             Target::Worktree => "Create worktree",
+            Target::CustomServer(ref existing) => {
+                if busy {
+                    "Saving…"
+                } else if existing.is_some() {
+                    "Save server"
+                } else {
+                    "Add ACP server"
+                }
+            }
             Target::ResetMono(_) => {
                 if busy {
                     "Resetting…"
@@ -784,6 +830,14 @@ impl SettingsView {
             Target::Cli(kind) => format!("{} CLI details", kind.label()),
             Target::Mcp => "Add MCP server".into(),
             Target::Worktree => "Create worktree".into(),
+            Target::CustomServer(Some(ref id)) => self
+                .prefs
+                .custom_servers
+                .iter()
+                .find(|s| s.id == *id)
+                .map(|s| format!("Edit {}", s.label()))
+                .unwrap_or_else(|| "Edit ACP server".into()),
+            Target::CustomServer(None) => "Add ACP server".into(),
             Target::DeleteTree(_) => "Delete worktree?".into(),
             Target::ResetMono(ref mono) => format!("Reset {} to its defaults?", mono.name),
             _ => String::new(),
@@ -826,11 +880,13 @@ impl SettingsView {
                     .debug_selector(|| "settings-management-dialog".into())
                     .role(Role::Dialog)
                     .aria_label(title.clone())
-                    .w(px(if matches!(target, Target::Mcp) {
-                        560.
-                    } else {
-                        448.
-                    }))
+                    .w(px(
+                        if matches!(target, Target::Mcp | Target::CustomServer(_)) {
+                            560.
+                        } else {
+                            448.
+                        },
+                    ))
                     .max_w_full()
                     .relative()
                     .rounded(px(crate::modal::RADIUS))
@@ -869,6 +925,77 @@ impl SettingsView {
                     .child(div().p_4().child(form)),
             );
         Some(crate::modal::window_overlay(window, overlay).into_any_element())
+    }
+    /// Save the custom ACP server editor's draft into preferences; the shell's
+    /// preference application pushes the registry and invalidates the catalog.
+    fn save_custom_server(
+        &mut self,
+        existing: Option<String>,
+        name: String,
+        body: String,
+        cx: &mut Context<Self>,
+    ) {
+        let parsed = (|| -> Result<(String, Vec<String>), String> {
+            let value: serde_json::Value =
+                serde_json::from_str(&body).map_err(|e| format!("Invalid JSON: {e}"))?;
+            let command = value["command"]
+                .as_str()
+                .map(str::trim)
+                .filter(|c| !c.is_empty())
+                .ok_or("Add a command, e.g. {\"command\":\"npx\",\"args\":[\"-y\",\"gemini-cli\",\"--experimental-acp\"]}")?
+                .to_owned();
+            let args = value["args"]
+                .as_array()
+                .map(|list| {
+                    list.iter()
+                        .filter_map(|v| v.as_str().map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default();
+            Ok((command, args))
+        })();
+        let (command, args) = match parsed {
+            Ok(parsed) => parsed,
+            Err(error) => {
+                if let Some(editor) = &mut self.management {
+                    editor.error = Some(error);
+                }
+                cx.notify();
+                return;
+            }
+        };
+        let label = if name.trim().is_empty() {
+            command.rsplit('/').next().unwrap_or(&command).to_owned()
+        } else {
+            name.trim().to_owned()
+        };
+        let id = match existing {
+            Some(id) => id,
+            None => {
+                let base = monocode_core::provider::custom::slug(&label);
+                let mut candidate = base.clone();
+                let mut suffix = 2;
+                while self.prefs.custom_servers.iter().any(|s| s.id == candidate) {
+                    candidate = format!("{base}-{suffix}");
+                    suffix += 1;
+                }
+                candidate
+            }
+        };
+        let server = monocode_core::provider::custom::CustomServer {
+            id,
+            label,
+            command,
+            args,
+        };
+        self.update(cx, |p| {
+            match p.custom_servers.iter_mut().find(|s| s.id == server.id) {
+                Some(slot) => *slot = server,
+                None => p.custom_servers.push(server),
+            }
+        });
+        self.management = None;
+        cx.notify();
     }
 }
 fn scopes(provider: &str) -> &'static [&'static str] {

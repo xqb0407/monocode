@@ -439,6 +439,7 @@ async function resolveHarnessBinary(
     hermes: "harness_resolve_hermes",
     antigravity: "harness_resolve_antigravity",
     devin: "harness_resolve_devin",
+    kova: "harness_resolve_kova",
   };
   return invoke(command[provider]);
 }
@@ -503,6 +504,12 @@ export function resolveDevinBinary(
   return resolveHarnessBinary("devin", binaryPath);
 }
 
+export function resolveKovaBinary(
+  binaryPath?: string | null,
+): Promise<{ path: string }> {
+  return resolveHarnessBinary("kova", binaryPath);
+}
+
 export function resolveAntigravityBinary(
   binaryPath?: string | null,
 ): Promise<{ path: string; args: string[] }> {
@@ -551,7 +558,7 @@ export function inspectHarnessBinary(
   binaryPath?: string | null,
 ): Promise<HarnessBinaryInspection> {
   return resolveHarnessBinary(provider, binaryPath).then(async (resolved) => {
-    if (provider === "antigravity") {
+    if (provider === "antigravity" || provider === "kova") {
       return { path: resolved.path, version: "ACP server" };
     }
     try {

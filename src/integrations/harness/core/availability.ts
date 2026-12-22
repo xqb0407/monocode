@@ -9,6 +9,7 @@ import {
   resolveFxBinary,
   resolveGrokBinary,
   resolveHermesBinary,
+  resolveKovaBinary,
   resolveOmpBinary,
   resolveOpenCodeBinary,
   resolvePiBinary,
@@ -58,6 +59,9 @@ const CLI: Record<HarnessId, { name: string; install?: string }> = {
     install: IS_WIN
       ? "irm https://static.devin.ai/cli/setup.ps1 | iex"
       : "curl -fsSL https://cli.devin.ai/install.sh | bash",
+  },
+  kova: {
+    name: "Kova worker (kova-worker --acp)",
   },
 };
 
@@ -171,6 +175,14 @@ export function probeHarnessAvailability(
       if (id === "devin") {
         try {
           await resolveDevinBinary();
+          return [id, true] as const;
+        } catch {
+          return [id, false] as const;
+        }
+      }
+      if (id === "kova") {
+        try {
+          await resolveKovaBinary();
           return [id, true] as const;
         } catch {
           return [id, false] as const;

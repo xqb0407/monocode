@@ -5,6 +5,7 @@ import {
   type ExplorerMenuItem,
 } from "../../features/files/ui/ExplorerMenu";
 import { ALT, MOD, SHIFT } from "../../platform/tauri/platform";
+import { t } from "../../shared/i18n";
 import { runUpdateFlow } from "../model/updater";
 import {
   keybindingShortcutLabel,
@@ -425,7 +426,7 @@ export function MenuBar({
                 : "text-content/70 hover:bg-content/10 hover:text-content"
             }`}
           >
-            {label}
+            {t(label)}
           </button>
         );
       })}

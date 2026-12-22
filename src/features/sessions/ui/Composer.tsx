@@ -23,12 +23,12 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { useT } from "../../../shared/i18n/useT";
 import {
   attachmentsFromFiles,
   filesFromClipboard,
   mergeAttachments,
-  pickAttachments,
-  revokeAttachment,
+  pickAttachments,  revokeAttachment,
 } from "../model/attachments";
 import { resizeComposer, restoreComposerSize } from "../model/composerResize";
 import {
@@ -316,11 +316,12 @@ function ToolButton({
   onClick?: () => void;
   children: ReactNode;
 }) {
+  const t = useT();
   return (
     <button
       type="button"
-      title={label}
-      aria-label={label}
+      title={t(label)}
+      aria-label={t(label)}
       disabled={disabled}
       onClick={onClick}
       className={`grid size-6.5 shrink-0 place-items-center rounded-md ${
@@ -419,6 +420,7 @@ export function Composer({
   onEditingLastTurnChange,
   children,
 }: Props) {
+  const t = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const plusRef = useRef<HTMLDivElement>(null);
@@ -2114,17 +2116,16 @@ export function Composer({
               defaultValue={mountDraft}
               placeholder={
                 worktreeRemoved
-                  ? "Select a branch or worktree to continue…"
+                  ? t("Select a branch or worktree to continue…")
                   : inboxCard
-                    ? "Add a note, or send to start…"
+                    ? t("Add a note, or send to start…")
                     : noteCard
-                      ? "Add a message, or send…"
+                      ? t("Add a message, or send…")
                       : handoffCard
-                        ? "Add context, or send to continue…"
-                        : (placeholder ??
-                          (shell
-                            ? "Ask, build, / for commands, @ for references... "
-                            : "Ask, build, / for commands, @ for references... "))
+                        ? t("Add context, or send to continue…")
+                        : placeholder
+                          ? t(placeholder)
+                          : t("Ask, build, / for commands, @ for references... ")
               }
               aria-label={inputAriaLabel}
               disabled={disabled}
@@ -2192,7 +2193,7 @@ export function Composer({
                   className="p-1.5"
                 >
                   <p className="px-2 pb-1 pt-0.5 text-[10px] font-medium uppercase tracking-wide text-content/40">
-                    Add to message
+                    {t("Add to message")}
                   </p>
                   <button
                     type="button"
@@ -2206,13 +2207,17 @@ export function Composer({
                   >
                     <FilePlus className="mt-0.5 size-4 shrink-0" />
                     <span className="min-w-0">
-                      <span className="block text-[13px]">Upload file</span>
+                      <span className="block text-[13px]">
+                        {t("Upload file")}
+                      </span>
                       <span className="block truncate whitespace-nowrap text-[11px] leading-4 text-content/45">
                         {attachmentsSupported
-                          ? "Attach files or images"
+                          ? t("Attach files or images")
                           : remote && !remoteFeatures?.attachments
-                            ? "Update this machine’s host to attach files"
-                            : `${HARNESS_TITLE[harness]} does not support attachments`}
+                            ? t("Update this machine’s host to attach files")
+                            : t("{name} does not support attachments", {
+                                name: HARNESS_TITLE[harness],
+                              })}
                       </span>
                     </span>
                   </button>
@@ -2234,9 +2239,11 @@ export function Composer({
                     >
                       <AiIdea className="mt-0.5 size-4 shrink-0 text-yellow-300/80" />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[13px]">Plan mode</span>
+                        <span className="block text-[13px]">
+                          {t("Plan mode")}
+                        </span>
                         <span className="block truncate whitespace-nowrap text-[11px] leading-4 text-content/45">
-                          Review a plan before building
+                          {t("Review a plan before building")}
                         </span>
                       </span>
                       {planActive ? (
@@ -2264,9 +2271,11 @@ export function Composer({
                     >
                       <CursorMagicSelection className="mt-0.5 size-4 shrink-0 text-sky-300/80" />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[13px]">Operator</span>
+                        <span className="block text-[13px]">
+                          {t("Operator")}
+                        </span>
                         <span className="block truncate whitespace-nowrap text-[11px] leading-4 text-content/45">
-                          Give this thread access to MonoCode
+                          {t("Give this thread access to MonoCode")}
                         </span>
                       </span>
                       {operatorActive ? (
@@ -2295,13 +2304,15 @@ export function Composer({
                       <Share className="mt-0.5 size-4 shrink-0 text-fuchsia-300/65" />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5">
-                          <span className="text-[13px]">Orchestrator</span>
+                          <span className="text-[13px]">
+                            {t("Orchestrator")}
+                          </span>
                           <span className="rounded-full bg-fuchsia-300/10 px-1.5 py-0.5 text-[9px] font-medium leading-none tracking-wide text-fuchsia-200/55 mb-px">
                             v1
                           </span>
                         </span>
                         <span className="block truncate whitespace-nowrap text-[11px] leading-4 text-content/45">
-                          Plan and coordinate agent work
+                          {t("Plan and coordinate agent work")}
                         </span>
                       </span>
                       {orchestrationActive && (
@@ -2327,9 +2338,9 @@ export function Composer({
                     >
                       <CircleDashed className="mt-0.5 size-4 shrink-0 text-content/60" />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[13px]">Draft</span>
+                        <span className="block text-[13px]">{t("Draft")}</span>
                         <span className="block truncate whitespace-nowrap text-[11px] leading-4 text-content/45">
-                          Save this message without starting the agent
+                          {t("Save this message without starting the agent")}
                         </span>
                       </span>
                       {draftActive ? (
@@ -2436,14 +2447,14 @@ export function Composer({
             {resendEdited ? (
               <button
                 type="button"
-                title="Stop editing last message"
-                aria-label="Stop editing last message"
+                title={t("Stop editing last message")}
+                aria-label={t("Stop editing last message")}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={exitEditMode}
                 className="edit-last-turn-button flex h-6.5 shrink-0 items-center gap-1 rounded-md border border-current/20 px-2 text-[11px] font-medium transition-[background-color,color,border-color] hover:border-current/35 hover:bg-content/15 hover:text-content focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
               >
                 <X className="size-3" strokeWidth={1.8} />
-                <span>Cancel edit</span>
+                <span>{t("Cancel edit")}</span>
               </button>
             ) : null}
             <div className="flex shrink-0 items-center gap-1">
@@ -2599,12 +2610,14 @@ export function ComposerAction({
   onSend: () => void;
   onStop: () => void;
 }) {
+  const t = useT();
+  const text = t(label);
   if (disabled) {
     return (
       <button
         type="button"
-        title={label}
-        aria-label={label}
+        title={text}
+        aria-label={text}
         disabled
         className="composer-send primary-action grid size-6.5 place-items-center rounded-md disabled:cursor-default"
       >
@@ -2616,8 +2629,8 @@ export function ComposerAction({
     return hasValue && allowBusySubmit ? (
       <button
         type="button"
-        title={label}
-        aria-label={label}
+        title={text}
+        aria-label={text}
         onClick={onSend}
         className="composer-send primary-action grid size-6.5 place-items-center rounded-md"
       >
@@ -2626,8 +2639,8 @@ export function ComposerAction({
     ) : (
       <button
         type="button"
-        title="Stop"
-        aria-label="Stop"
+        title={t("Stop")}
+        aria-label={t("Stop")}
         onClick={onStop}
         className="grid size-6.5 place-items-center rounded-md bg-white text-black hover:bg-white/90"
       >
@@ -2639,8 +2652,8 @@ export function ComposerAction({
   return (
     <button
       type="button"
-      title={label}
-      aria-label={label}
+      title={text}
+      aria-label={text}
       disabled={!hasValue}
       onClick={onSend}
       className="composer-send primary-action grid size-6.5 place-items-center rounded-md disabled:cursor-default"

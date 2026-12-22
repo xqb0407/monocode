@@ -8,6 +8,8 @@ use std::collections::HashMap;
 #[serde(default)]
 pub(crate) struct Preferences {
     // General
+    /// UI language: "system", "en" or "zh-CN"; the same values the web app stores.
+    pub language: String,
     pub sounds: bool,
     pub notifications: bool,
     pub project_notifications: serde_json::Value,
@@ -81,6 +83,8 @@ pub(crate) struct Preferences {
     /// Experimental: report Monocode instead of `sdk-cli` as Claude's entrypoint.
     pub claude_entrypoint: bool,
     pub binary_paths: HashMap<String, String>,
+    /// User-registered generic ACP servers (`Kind::Acp`).
+    pub custom_servers: Vec<monocode_core::provider::custom::CustomServer>,
     pub disabled_skill_paths: Vec<String>,
     pub skill_source_paths: Vec<String>,
     pub default_provider: Option<String>,
@@ -114,6 +118,7 @@ pub(crate) const UI_SCALE_PERCENTS: [u32; 16] = [
 impl Default for Preferences {
     fn default() -> Self {
         Self {
+            language: "system".into(),
             sounds: true,
             notifications: false,
             project_notifications: serde_json::json!({}),
@@ -169,6 +174,7 @@ impl Default for Preferences {
             claude_hooks: true,
             claude_entrypoint: false,
             binary_paths: HashMap::new(),
+            custom_servers: Vec::new(),
             disabled_skill_paths: Vec::new(),
             skill_source_paths: Vec::new(),
             default_provider: None,

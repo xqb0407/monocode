@@ -2,8 +2,9 @@
 use serde::Deserialize;
 #[cfg(target_os = "macos")]
 use std::collections::HashMap;
-#[cfg(target_os = "macos")]
 use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(target_os = "macos")]
+use std::sync::Mutex;
 #[cfg(target_os = "macos")]
 use tauri::menu::{
     AboutMetadata, CheckMenuItem, Menu, MenuItem, MenuItemBuilder, MenuItemKind, SubmenuBuilder,
@@ -12,8 +13,77 @@ use tauri::menu::{
 use tauri::Wry;
 use tauri::{AppHandle, Emitter};
 
+/// 0 = English, 1 = Simplified Chinese. The webview sets this once it knows
+/// the resolved UI language, then the menu is rebuilt.
+static MENU_LANGUAGE_ZH: AtomicBool = AtomicBool::new(false);
+
+pub fn set_menu_language(language: &str) {
+    MENU_LANGUAGE_ZH.store(language.starts_with("zh"), Ordering::Relaxed);
+}
+
+/// Translate a native menu label. English is the default until the webview
+/// reports its resolved language.
+pub(crate) fn menu_label(english: &str) -> &str {
+    if !MENU_LANGUAGE_ZH.load(Ordering::Relaxed) {
+        return english;
+    }
+    match english {
+        "File" => "文件",
+        "Edit" => "编辑",
+        "View" => "视图",
+        "Window" => "窗口",
+        "Help" => "帮助",
+        "New Window" => "新建窗口",
+        "Open Project…" => "打开项目…",
+        "Search…" => "搜索…",
+        "Go to File…" => "转到文件…",
+        "Command Palette…" => "命令面板…",
+        "Find in Files…" => "在文件中查找…",
+        "Autosave" => "自动保存",
+        "New Tab" => "新建标签页",
+        "New Terminal" => "新建终端",
+        "New Terminal Tab" => "新建终端标签页",
+        "Split Pane Right" => "向右分屏",
+        "Split Pane Down" => "向下分屏",
+        "Close Pane" => "关闭窗格",
+        "Close Other Tabs" => "关闭其他标签页",
+        "Close All Tabs" => "关闭所有标签页",
+        "Next Tab" => "下一个标签页",
+        "Previous Tab" => "上一个标签页",
+        "Go Back" => "后退",
+        "Go Forward" => "前进",
+        "Toggle Sidebar" => "显示/隐藏侧边栏",
+        "Toggle Session Sidebar" => "显示/隐藏会话栏",
+        "Inbox" => "收件箱",
+        "Notes" => "笔记",
+        "Toggle Terminal" => "显示/隐藏终端",
+        "Switch Model…" => "切换模型…",
+        "Focus Pane Left" => "聚焦左侧窗格",
+        "Focus Pane Right" => "聚焦右侧窗格",
+        "Focus Pane Up" => "聚焦上方窗格",
+        "Focus Pane Down" => "聚焦下方窗格",
+        "Zoom In" => "放大",
+        "Zoom Out" => "缩小",
+        "Reset Zoom" => "重置缩放",
+        "Reload" => "重新加载",
+        "Sidebar Appearance…" => "侧边栏外观…",
+        "Find" => "查找",
+        "Settings…" => "设置…",
+        "Check for Updates…" => "检查更新…",
+        "Quit MonoCode" => "退出 MonoCode",
+        "MonoCode Website" => "MonoCode 官网",
+        "View on GitHub" => "在 GitHub 上查看",
+        "Report a Bug…" => "报告问题…",
+        "Request a Feature…" => "请求新功能…",
+        "Show MonoCode" => "显示 MonoCode",
+        "Monos" => "Monos",
+        "Create a Mono in MonoCode to chat here" => "在 MonoCode 中创建 Mono 后即可在此聊天",
+        _ => english,
+    }
+}
+
 #[cfg(target_os = "macos")]
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 pub struct KeybindingOverride {
     disabled: Option<bool>,
     shortcut: Option<String>,
@@ -21,6 +91,9 @@ pub struct KeybindingOverride {
 
 #[cfg(target_os = "macos")]
 static AUTOSAVE_ENABLED: AtomicBool = AtomicBool::new(false);
+
+#[cfg(target_os = "macos")]
+static MENU_OVERRIDES: Mutex<Option<HashMap<String, KeybindingOverride>>> = Mutex::new(None);
 
 #[cfg(target_os = "macos")]
 fn set_autosave_menu_checked(app: &AppHandle, enabled: bool) {
@@ -81,12 +154,35 @@ pub fn keybindings_set_overrides(
     app: AppHandle,
     overrides: HashMap<String, KeybindingOverride>,
 ) -> Result<(), String> {
+    if let Ok(mut stored) = MENU_OVERRIDES.lock() {
+        *stored = Some(overrides.clone());
+    }
     let menu = build(&app, &overrides).map_err(|error| error.to_string())?;
     // set_menu hands back the previous menu; this command only needs to know
     // whether it succeeded.
     app.set_menu(menu)
         .map(|_| ())
         .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn menu_set_language(app: AppHandle, language: String) -> Result<(), String> {
+    set_menu_language(&language);
+    #[cfg(target_os = "macos")]
+    {
+        let overrides = MENU_OVERRIDES
+            .lock()
+            .ok()
+            .and_then(|stored| stored.clone())
+            .unwrap_or_default();
+        let menu = build(&app, &overrides).map_err(|error| error.to_string())?;
+        app.set_menu(menu)
+            .map(|_| ())
+            .map_err(|error| error.to_string())?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+    Ok(())
 }
 
 #[cfg(target_os = "macos")]
@@ -105,7 +201,7 @@ fn menu_item(
     command: &str,
     overrides: &HashMap<String, KeybindingOverride>,
 ) -> tauri::Result<MenuItem<Wry>> {
-    let builder = MenuItemBuilder::with_id(id, text);
+    let builder = MenuItemBuilder::with_id(id, menu_label(text));
     let override_ = overrides.get(command);
     let builder = if override_.and_then(|value| value.disabled).unwrap_or(false) {
         builder
@@ -206,7 +302,8 @@ fn build(
         overrides,
     )?;
     let check_for_updates =
-        MenuItemBuilder::with_id("check_for_updates", "Check for Updates…").build(app)?;
+        MenuItemBuilder::with_id("check_for_updates", menu_label("Check for Updates…"))
+            .build(app)?;
     let new_window = menu_item(
         app,
         "new_window",
@@ -247,8 +344,8 @@ fn build(
         "App: Search",
         overrides,
     )?;
-    let open_inbox = MenuItemBuilder::with_id("open_inbox", "Inbox").build(app)?;
-    let open_notes = MenuItemBuilder::with_id("open_notes", "Notes").build(app)?;
+    let open_inbox = MenuItemBuilder::with_id("open_inbox", menu_label("Inbox")).build(app)?;
+    let open_notes = MenuItemBuilder::with_id("open_notes", menu_label("Notes")).build(app)?;
     let new_tab = menu_item(
         app,
         "new_tab",
@@ -412,13 +509,14 @@ fn build(
         overrides,
     )?;
     let sidebar_opacity =
-        MenuItemBuilder::with_id("sidebar_opacity", "Sidebar Appearance…").build(app)?;
+        MenuItemBuilder::with_id("sidebar_opacity", menu_label("Sidebar Appearance…"))
+            .build(app)?;
     // No accelerators here on purpose: the webview key handler owns
     // CmdOrCtrl + - 0, and a menu accelerator would fire the same command
     // a second time on top of it.
-    let zoom_in = MenuItemBuilder::with_id("zoom_in", "Zoom In").build(app)?;
-    let zoom_out = MenuItemBuilder::with_id("zoom_out", "Zoom Out").build(app)?;
-    let zoom_reset = MenuItemBuilder::with_id("zoom_reset", "Reset Zoom").build(app)?;
+    let zoom_in = MenuItemBuilder::with_id("zoom_in", menu_label("Zoom In")).build(app)?;
+    let zoom_out = MenuItemBuilder::with_id("zoom_out", menu_label("Zoom Out")).build(app)?;
+    let zoom_reset = MenuItemBuilder::with_id("zoom_reset", menu_label("Reset Zoom")).build(app)?;
     let reload = menu_item(
         app,
         "reload",
@@ -447,13 +545,13 @@ fn build(
     let autosave = CheckMenuItem::with_id(
         app,
         "toggle_autosave",
-        "Autosave",
+        menu_label("Autosave"),
         true,
         AUTOSAVE_ENABLED.load(Ordering::Relaxed),
         None::<&str>,
     )?;
 
-    let file = SubmenuBuilder::with_id(app, "file", "File")
+    let file = SubmenuBuilder::with_id(app, "file", menu_label("File"))
         .item(&new_window)
         .item(&open_project)
         .item(&open_search)
@@ -478,7 +576,7 @@ fn build(
         .item(&forward_tab)
         .build()?;
 
-    let view = SubmenuBuilder::new(app, "View")
+    let view = SubmenuBuilder::new(app, menu_label("View"))
         .item(&toggle_sidebar)
         .item(&toggle_session_sidebar)
         .item(&open_inbox)
@@ -499,7 +597,7 @@ fn build(
         .item(&sidebar_opacity)
         .build()?;
 
-    let edit = SubmenuBuilder::new(app, "Edit")
+    let edit = SubmenuBuilder::new(app, menu_label("Edit"))
         .undo()
         .redo()
         .separator()
@@ -513,7 +611,7 @@ fn build(
 
     #[cfg(target_os = "macos")]
     {
-        let quit = MenuItemBuilder::with_id("quit", "Quit MonoCode")
+        let quit = MenuItemBuilder::with_id("quit", menu_label("Quit MonoCode"))
             .accelerator("CmdOrCtrl+Q")
             .build(app)?;
         let app_menu = SubmenuBuilder::new(app, "MonoCode")
@@ -530,16 +628,21 @@ fn build(
             .build()?;
         // Tauri registers this submenu via NSApp.setWindowsMenu:, which throws
         // on macOS 12 when the menu is empty and aborts the app at launch.
-        let window_menu = SubmenuBuilder::with_id(app, tauri::menu::WINDOW_SUBMENU_ID, "Window")
-            .minimize()
-            .maximize()
-            .build()?;
-        let website = MenuItemBuilder::with_id("help_website", "MonoCode Website").build(app)?;
-        let github = MenuItemBuilder::with_id("help_github", "View on GitHub").build(app)?;
-        let report_bug = MenuItemBuilder::with_id("help_report_bug", "Report a Bug…").build(app)?;
+        let window_menu =
+            SubmenuBuilder::with_id(app, tauri::menu::WINDOW_SUBMENU_ID, menu_label("Window"))
+                .minimize()
+                .maximize()
+                .build()?;
+        let website =
+            MenuItemBuilder::with_id("help_website", menu_label("MonoCode Website")).build(app)?;
+        let github =
+            MenuItemBuilder::with_id("help_github", menu_label("View on GitHub")).build(app)?;
+        let report_bug =
+            MenuItemBuilder::with_id("help_report_bug", menu_label("Report a Bug…")).build(app)?;
         let request_feature =
-            MenuItemBuilder::with_id("help_request_feature", "Request a Feature…").build(app)?;
-        let help = SubmenuBuilder::with_id(app, tauri::menu::HELP_SUBMENU_ID, "Help")
+            MenuItemBuilder::with_id("help_request_feature", menu_label("Request a Feature…"))
+                .build(app)?;
+        let help = SubmenuBuilder::with_id(app, tauri::menu::HELP_SUBMENU_ID, menu_label("Help"))
             .item(&website)
             .item(&github)
             .separator()

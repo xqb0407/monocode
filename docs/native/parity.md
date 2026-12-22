@@ -23,6 +23,7 @@ provider feature or the current revision.
 | Hermes Agent | ACP | Catalog; prompt blocked by upstream account credit (Oct 19) |
 | Antigravity | ACP | Protocol fixtures only; no installed server for a live check |
 | Devin | ACP | Catalog, streaming, two-turn resume and supervised write approval (Oct 19) |
+| Custom ACP servers | ACP | Native-only generic transport; source review and Kova protocol regression tests, no live third-party server check yet |
 
 Changes to provider lifecycles on Oct 21 still need live checks, especially
 steering, compaction, rewind, warm resume, questions and MCP confirmations.

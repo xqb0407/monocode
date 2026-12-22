@@ -37,6 +37,7 @@ mod gpu_trim;
 #[cfg(target_os = "macos")]
 mod hang_watchdog;
 mod history;
+mod i18n;
 mod image_lightbox;
 mod image_memory;
 mod inbox;
@@ -439,6 +440,8 @@ fn main() {
             history::bind(cx);
             diff_view::bind(cx);
             fonts::init(cx);
+            // Before the first paint, so windows open in the chosen language.
+            i18n::configure(&workspace.preferences.language);
             terminal::bind(cx);
             let modifier = if cfg!(target_os = "macos") {
                 "cmd"

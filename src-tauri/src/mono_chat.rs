@@ -16,6 +16,7 @@ use tauri::{
     WebviewWindowBuilder,
 };
 
+use crate::menu::menu_label;
 use crate::window::{is_workspace_window, workspace_windows, MONO_CHAT_PREFIX};
 
 mod menu_bar;
@@ -274,15 +275,17 @@ fn menu(
     monos: &[MonoEntry],
     mascots: &[menu_bar::MenuMascot],
 ) -> tauri::Result<Menu<tauri::Wry>> {
-    let header = MenuItemBuilder::with_id("mono-chat-header", "Monos")
+    let header = MenuItemBuilder::with_id("mono-chat-header", menu_label("Monos"))
         .enabled(false)
         .build(app)?;
     let mut builder = MenuBuilder::new(app).item(&header).separator();
     if monos.is_empty() {
-        let empty =
-            MenuItemBuilder::with_id("mono-chat-empty", "Create a Mono in MonoCode to chat here")
-                .enabled(false)
-                .build(app)?;
+        let empty = MenuItemBuilder::with_id(
+            "mono-chat-empty",
+            menu_label("Create a Mono in MonoCode to chat here"),
+        )
+        .enabled(false)
+        .build(app)?;
         builder = builder.item(&empty);
     } else {
         for mono in monos {

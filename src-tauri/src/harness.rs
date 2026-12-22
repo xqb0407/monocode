@@ -877,6 +877,19 @@ pub fn harness_resolve_devin() -> Result<CursorBinary, String> {
         })
 }
 
+/// Resolve Kova's ACP worker (`kova-worker --acp`).
+#[tauri::command(async)]
+pub fn harness_resolve_kova() -> Result<CursorBinary, String> {
+    resolve_kova()
+        .map(|path| CursorBinary {
+            path: path.to_string_lossy().into_owned(),
+        })
+        .ok_or_else(|| {
+            "Kova worker not found. Install the Kova app, or set the kova-worker path in Settings > Providers."
+                .into()
+        })
+}
+
 /// Antigravity's ACP server is separate from the interactive agy CLI.
 #[tauri::command(async)]
 pub fn harness_resolve_antigravity() -> Result<AntigravityBinary, String> {
@@ -1840,6 +1853,7 @@ fn is_harness_argv_token(part: &str) -> bool {
             | "fx"
             | "hermes"
             | "devin"
+            | "kova-worker"
             | "agy_acp_server.par"
             | "pi"
             | "worker-server"
@@ -2081,6 +2095,7 @@ fn resolve_harness_binary_default(provider: &str) -> Option<PathBuf> {
         "hermes" => resolve_hermes(),
         "antigravity" => resolve_antigravity(),
         "devin" => resolve_devin(),
+        "kova" => resolve_kova(),
         _ => None,
     }
 }
@@ -2127,6 +2142,7 @@ fn resolve_harness_binary_override(provider: &str, binary_path: &str) -> Result<
         "hermes" => &["hermes"],
         "antigravity" => &["agy_acp_server.par"],
         "devin" => &["devin"],
+        "kova" => &["kova-worker"],
         _ => {
             return Err(format!(
                 "Unsupported configured harness provider: {provider}"
@@ -2189,7 +2205,8 @@ fn is_supported_harness_version(version: &str) -> bool {
 }
 
 fn validate_harness_binary_version(provider: &str, path: &Path) -> Result<(), String> {
-    if provider == "antigravity" {
+    // Both ACP-only workers start a server instead of printing a version.
+    if provider == "antigravity" || provider == "kova" {
         return Ok(());
     }
     let version = exec_capture(&path.to_string_lossy(), &["--version".to_string()], None)?;
@@ -2489,6 +2506,51 @@ fn resolve_hermes() -> Option<PathBuf> {
     candidates.push(PathBuf::from("/usr/bin/hermes"));
     candidates.push(PathBuf::from("/snap/bin/hermes"));
     if let Some(from_shell) = which_via_login_shell("hermes") {
+        candidates.push(from_shell);
+    }
+
+    first_binary(candidates)
+}
+
+fn resolve_kova() -> Option<PathBuf> {
+    // An explicit worker path wins over the app bundles, which is useful when
+    // running Kova from a development checkout.
+    if let Some(path) = std::env::var_os("KOVA_WORKER_PATH").map(PathBuf::from) {
+        if let Some(path) = existing_binary(path) {
+            return Some(path);
+        }
+    }
+    let home = dirs_home().map(PathBuf::from);
+    let mut candidates: Vec<PathBuf> = Vec::new();
+
+    if let Some(home) = &home {
+        candidates.push(home.join(".kova/bin/kova-worker"));
+        candidates.push(home.join("Applications/Kova.app/Contents/Resources/binaries/kova-worker"));
+        candidates
+            .push(home.join("Applications/Kova Dev.app/Contents/Resources/binaries/kova-worker"));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        candidates.push(PathBuf::from(
+            "/Applications/Kova.app/Contents/Resources/binaries/kova-worker",
+        ));
+        candidates.push(PathBuf::from(
+            "/Applications/Kova Dev.app/Contents/Resources/binaries/kova-worker",
+        ));
+    }
+    #[cfg(windows)]
+    if let Some(local_app_data) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+        candidates.push(local_app_data.join("Programs/Kova/resources/binaries/kova-worker.exe"));
+        candidates.push(local_app_data.join("Kova/resources/binaries/kova-worker.exe"));
+    }
+    #[cfg(target_os = "linux")]
+    {
+        candidates.push(PathBuf::from("/opt/Kova/resources/binaries/kova-worker"));
+        candidates.push(PathBuf::from(
+            "/usr/lib/kova/resources/binaries/kova-worker",
+        ));
+    }
+    if let Some(from_shell) = which_via_login_shell("kova-worker") {
         candidates.push(from_shell);
     }
 
@@ -4198,6 +4260,20 @@ mod reap_logic_tests {
     }
 
     #[test]
+    fn resolves_kova_worker_from_the_installed_bundle() {
+        let installed = Path::new("/Applications/Kova.app/Contents/Resources/binaries/kova-worker");
+        if !installed.exists() {
+            return;
+        }
+        let resolved = resolve_kova().expect("installed Kova worker should resolve");
+        assert_eq!(
+            resolved.file_name().and_then(|name| name.to_str()),
+            Some("kova-worker")
+        );
+        assert!(resolved.exists());
+    }
+
+    #[test]
     fn parse_ps_row_reads_pid_ppid_and_args() {
         let parsed = parse_ps_row(
             " 2436     1 /Users/n/.local/bin/cursor-agent --use-system-ca index.js acp",
@@ -4290,6 +4366,9 @@ mod reap_logic_tests {
         assert!(looks_like_harness_argv("/Users/n/.local/bin/claude --help"));
         assert!(looks_like_harness_argv("/Users/n/.local/bin/hermes acp"));
         assert!(looks_like_harness_argv("/Users/n/.local/bin/devin acp"));
+        assert!(looks_like_harness_argv(
+            "/Applications/Kova.app/Contents/Resources/binaries/kova-worker --acp"
+        ));
         assert!(!looks_like_harness_argv("tmux new -s work"));
         assert!(!looks_like_harness_argv("npm start"));
         assert!(!looks_like_harness_argv(

@@ -3,7 +3,9 @@ import ReactDOM from "react-dom/client";
 // TEMPORARY: remove with src/debugMonoScroll.ts.
 if (import.meta.env.DEV) void import("./debugMonoScroll");
 import { listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { getLanguage } from "./shared/i18n";
 import {
   activateWindowAppearance,
   initAppearance,
@@ -32,6 +34,10 @@ const appLoaded = import("./app/App");
 initAppearance();
 initSounds();
 installNativeContextMenuGuard();
+// The native menu is built before the webview resolves the saved language.
+void invoke("menu_set_language", { language: getLanguage() }).catch(
+  () => undefined,
+);
 // Prime the real home directory before the first render so every `~/` file
 // reference resolves consistently. The IPC call is local and failures remain
 // best-effort, falling back to inference from a session's cwd.

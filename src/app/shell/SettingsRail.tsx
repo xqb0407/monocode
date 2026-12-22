@@ -15,6 +15,7 @@ import {
   type IconComponent,
 } from "../../shared/ui/icons";
 import { useLockOverscroll } from "../../shared/hooks/useLockOverscroll";
+import { useT } from "../../shared/i18n/useT";
 import {
   settingsSectionsByGroup,
   type SettingsSectionId,
@@ -44,18 +45,19 @@ type Props = {
 /** Body of the project rail while settings are open. */
 export function SettingsNav({ section, onSelect, onClose }: Props) {
   const lockOverscroll = useLockOverscroll<HTMLDivElement>();
+  const t = useT();
 
   return (
     <>
       <div
         ref={lockOverscroll}
-        aria-label="Settings"
+        aria-label={t("Settings")}
         className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-none px-2 py-3"
       >
         {settingsSectionsByGroup().map((group) => (
           <div key={group.id} className="flex flex-col gap-px">
             <div className="px-2 pb-1 text-xs font-semibold text-content/35">
-              {group.label}
+              {t(group.label)}
             </div>
             {group.sections.map((item) => (
               <NavRow
@@ -87,6 +89,7 @@ function NavRow({
   active?: boolean;
   onClick: () => void;
 }) {
+  const t = useT();
   return (
     <button
       type="button"
@@ -100,7 +103,7 @@ function NavRow({
     >
       <Icon className="size-4 shrink-0 opacity-70" strokeWidth={1.75} />
       <span className="min-w-0 flex-1 truncate text-sm font-medium leading-tight">
-        {label}
+        {t(label)}
       </span>
     </button>
   );

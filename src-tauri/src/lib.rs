@@ -501,6 +501,7 @@ pub fn run() {
             harness::harness_resolve_grok,
             harness::harness_resolve_hermes,
             harness::harness_resolve_devin,
+            harness::harness_resolve_kova,
             harness::harness_resolve_antigravity,
             harness::harness_free_port,
             harness::harness_spawn,
@@ -584,6 +585,7 @@ pub fn run() {
             menu::keybindings_set_overrides,
             #[cfg(target_os = "macos")]
             menu::autosave_set_enabled,
+            menu::menu_set_language,
             open_new_window,
             window::hide_window,
             window::destroy_window,

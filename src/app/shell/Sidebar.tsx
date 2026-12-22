@@ -1,4 +1,6 @@
 import { NO_BRANCH_LABEL } from "../../features/source-control/model/worktrees";
+import { t } from "../../shared/i18n";
+import { useT } from "../../shared/i18n/useT";
 import {
   type WorktreeFocus,
   inWorktreeFocus,
@@ -511,6 +513,7 @@ function SidebarComponent({
   monos,
   monoViewActive = false,
 }: Props) {
+  const t = useT();
   const trafficLightsVisible = useTrafficLightsVisible();
   const remoteProject = isRemoteProjectPath(cwd);
   const tab: SidebarTabId = requestedTab;
@@ -526,7 +529,7 @@ function SidebarComponent({
     },
   ) => {
     if (!remote.machine || !hostProject) {
-      window.alert("Connect this project's machine to change its sessions.");
+      window.alert(t("Connect this project's machine to change its sessions."));
       return;
     }
     try {
@@ -537,13 +540,13 @@ function SidebarComponent({
       });
       refreshRemoteProjectSessions();
     } catch (error) {
-      window.alert(`Could not update this session.\n\n${String(error)}`);
+      window.alert(t("Could not update this session.\n\n{error}", { error: String(error) }));
     }
   };
   const remoteDelete = async (sessionIds: readonly string[]) => {
     if (sessionIds.length === 0) return;
     if (!remote.machine || !hostProject) {
-      window.alert("Connect this project's machine to delete its sessions.");
+      window.alert(t("Connect this project's machine to delete its sessions."));
       return;
     }
     if (
@@ -562,7 +565,7 @@ function SidebarComponent({
       }
       refreshRemoteProjectSessions();
     } catch (error) {
-      window.alert(`Could not delete this session.\n\n${String(error)}`);
+      window.alert(t("Could not delete this session.\n\n{error}", { error: String(error) }));
       refreshRemoteProjectSessions();
     }
   };
@@ -2025,8 +2028,8 @@ function SidebarComponent({
       ref={searchInputRef}
       type="text"
       value={searchQuery}
-      placeholder="Search conversations..."
-      aria-label="Search conversations"
+      placeholder={t("Search conversations...")}
+      aria-label={t("Search conversations")}
       spellCheck={false}
       autoComplete="off"
       autoCorrect="off"
@@ -2064,13 +2067,13 @@ function SidebarComponent({
   const hasChangeStats = changeAdditions > 0 || changeDeletions > 0;
   const changesLabel = hasChangeStats
     ? [
-        "Changes",
+        t("Changes"),
         changeAdditions > 0 ? `+${changeAdditions}` : "",
         changeDeletions > 0 ? `-${changeDeletions}` : "",
       ]
         .filter(Boolean)
         .join(" ")
-    : "Changes";
+    : t("Changes");
 
   const workspaceTabItems = visibleTabs.map((itemId) => {
     const active = tab === itemId;
@@ -2103,7 +2106,7 @@ function SidebarComponent({
             <DiffStat additions={changeAdditions} deletions={changeDeletions} />
           ) : (
             <span className="block truncate leading-label">
-              {TAB_LABELS[itemId]}
+              {t(TAB_LABELS[itemId])}
             </span>
           )}
         </button>
@@ -2537,7 +2540,7 @@ function SidebarComponent({
   const graphPane = paneHost && paneTab === "graph" ? (
     <div
       role="tabpanel"
-      aria-label="History"
+      aria-label={t("History")}
       className="flex min-h-0 flex-1 flex-col overflow-hidden"
     >
       <GitHistoryGraph
@@ -2569,7 +2572,7 @@ function SidebarComponent({
           {inset ? null : (
             <div
               role="tablist"
-              aria-label="Workspace"
+              aria-label={t("Workspace")}
               className="flex h-9 shrink-0 items-center gap-px border-b border-stroke px-2"
             >
               {workspaceTabItems}
@@ -2621,7 +2624,7 @@ function SidebarComponent({
           {!compactRailVisible ? (
             <div
               role="tablist"
-              aria-label="Workspace"
+              aria-label={t("Workspace")}
               className="flex h-9 shrink-0 items-center gap-px overflow-visible border-b border-stroke px-2"
             >
               {workspaceTabItems}
@@ -2676,7 +2679,7 @@ function SidebarComponent({
           ) : null}
           {!cwd || cwd === "~" ? (
             <div className="px-3 py-2 text-[12px] text-content/50">
-              <p>No project folder</p>
+              <p>{t("No project folder")}</p>
               {inset && onOpenProject ? (
                 <button
                   type="button"
@@ -2700,7 +2703,7 @@ function SidebarComponent({
               {pendingFirstLoad ? null : status === "error" &&
                 projectSessions.length === 0 ? (
                 <p className="px-3 py-2 text-[12px] text-content/50">
-                  Couldn’t load sessions
+                  {t("Couldn’t load sessions")}
                 </p>
               ) : visibleSessions.length === 0 ? (
                 // Inset like the list it stands in for, so the label and
@@ -2715,17 +2718,19 @@ function SidebarComponent({
                       className={`${inset ? "px-2" : "px-3"} py-2 text-[12px] text-content/50`}
                     >
                       {searchNarrowed
-                        ? "No matching sessions"
-                        : "No sessions match these filters"}
+                        ? t("No matching sessions")
+                        : t("No sessions match these filters")}
                     </p>
                   ) : remoteProject && !remote.machine ? (
                     <p
                       className={`${inset ? "px-2" : "px-3"} py-2 text-[12px] text-content/45`}
                     >
-                      This project’s machine isn’t connected on this computer.
+                      {t(
+                        "This project’s machine isn’t connected on this computer.",
+                      )}
                     </p>
                   ) : (
-                    <SessionsEmpty message="Sessions you start will show up here" />
+                    <SessionsEmpty message={t("Sessions you start will show up here")} />
                   )}
                 </div>
               ) : (
@@ -2767,10 +2772,10 @@ function SidebarComponent({
                               folder={
                                 isReminders
                                   ? {
-                                      name: "Reminders",
+                                      name: t("Reminders"),
                                       customColor: REMINDERS_COLOR,
                                     }
-                                  : { name: "Pinned" }
+                                  : { name: t("Pinned") }
                               }
                               sessions={entry.sessions}
                               expanded={expanded}
@@ -2999,8 +3004,8 @@ function SidebarComponent({
                                       type="button"
                                       data-no-drag
                                       data-tauri-drag-region="false"
-                                      title="New session"
-                                      aria-label="New session"
+                                      title={t("New session")}
+                                      aria-label={t("New session")}
                                       onClick={() =>
                                         onNewInFolder(entry.folder.id)
                                       }
@@ -3188,7 +3193,7 @@ function SidebarComponent({
       <div
         role="separator"
         aria-orientation="vertical"
-        aria-label="Resize sidebar"
+        aria-label={t("Resize sidebar")}
         aria-valuenow={resize.width}
         aria-valuemin={minWidth}
         aria-valuemax={MAX_WIDTH}
@@ -3591,6 +3596,7 @@ function CompactProjectRail({
   /** A Mono fills the main area: no workspace tab is the current one. */
   monoViewActive?: boolean;
 }) {
+  const t = useT();
   const monosSnap = useSyncExternalStore(subscribeMonos, monosSnapshot);
   const monosPinned = useRailMonosPinned();
   const monoItems = useMemo(() => {
@@ -3632,7 +3638,7 @@ function CompactProjectRail({
 
   return (
     <nav
-      aria-label="Project shortcuts"
+      aria-label={t("Project shortcuts")}
       data-compact-project-rail
       {...railTooltip.handlers}
       className="sidebar-glass relative flex h-full w-12 shrink-0 flex-col items-center"
@@ -3664,7 +3670,7 @@ function CompactProjectRail({
           <>
             <div
               role="group"
-              aria-label="Monos"
+              aria-label={t("Monos")}
               data-compact-rail-monos
               className="flex flex-col items-center gap-1.5"
             >
@@ -3708,7 +3714,7 @@ function CompactProjectRail({
         ) : null}
         <div
           role="tablist"
-          aria-label="Workspace"
+          aria-label={t("Workspace")}
           aria-orientation="vertical"
           className="flex flex-col items-center gap-1.5"
         >
@@ -3720,10 +3726,10 @@ function CompactProjectRail({
                 itemId === "changes"
                   ? changesLabel
                   : itemId === "sessions" && hasUnseenFinished
-                    ? "Sessions, new replies"
-                    : TAB_LABELS[itemId]
+                    ? t("Sessions, new replies")
+                    : t(TAB_LABELS[itemId])
               }
-              tipLabel={TAB_LABELS[itemId]}
+              tipLabel={t(TAB_LABELS[itemId])}
               diff={
                 itemId === "changes"
                   ? { additions: changeAdditions, deletions: changeDeletions }
@@ -3819,17 +3825,20 @@ function CompactRailMono({
   unseen: number;
   onClick: () => void;
 }) {
-  const label = `${name}, ${MONO_STATUS_LABEL[status]}`;
+  const t = useT();
+  const statusLabel = t(MONO_STATUS_LABEL[status]);
   return (
     <button
       type="button"
       data-rail-tip={name}
       data-rail-tip-detail={
         unseen
-          ? `${MONO_STATUS_LABEL[status]} · ${unreadLabel(unseen)}`
-          : MONO_STATUS_LABEL[status]
+          ? `${statusLabel} · ${t(unreadLabel(unseen))}`
+          : statusLabel
       }
-      aria-label={unseen ? `${label}, ${unreadLabel(unseen)}` : label}
+      aria-label={
+        unseen ? `${name}, ${statusLabel}, ${t(unreadLabel(unseen))}` : `${name}, ${statusLabel}`
+      }
       aria-current={active ? "true" : undefined}
       data-compact-rail-mono
       onClick={onClick}
@@ -3880,11 +3889,13 @@ function CompactRailAction({
   onClick?: () => void;
   onOpenContextMenu?: (x: number, y: number) => void;
 }) {
+  const t = useT();
+  const translatedLabel = t(label);
   return (
     <button
       type="button"
       role={tab ? "tab" : undefined}
-      data-rail-tip={tooltip ? tipLabel : undefined}
+      data-rail-tip={tooltip ? t(tipLabel) : undefined}
       data-rail-tip-detail={tooltip ? shortcut : undefined}
       data-rail-tip-additions={
         tooltip && diff?.additions ? diff.additions : undefined
@@ -3892,7 +3903,9 @@ function CompactRailAction({
       data-rail-tip-deletions={
         tooltip && diff?.deletions ? diff.deletions : undefined
       }
-      aria-label={shortcut ? `${label} (${shortcut})` : label}
+      aria-label={
+        shortcut ? `${translatedLabel} (${shortcut})` : translatedLabel
+      }
       aria-selected={tab ? active : undefined}
       aria-pressed={tab ? undefined : active}
       disabled={!onClick}
@@ -4019,7 +4032,7 @@ function ProjectSpacesBar({
   const chevron = (direction: -1 | 1) => {
     const disabled = direction < 0 ? first <= 0 : first >= lastStart;
     const Icon = direction < 0 ? ChevronLeft : ChevronRight;
-    const label = direction < 0 ? "Previous projects" : "More projects";
+    const label = direction < 0 ? t("Previous projects") : t("More projects");
     return (
       <button
         type="button"
@@ -4048,7 +4061,7 @@ function ProjectSpacesBar({
         <div
           ref={rowRef}
           role="tablist"
-          aria-label="Projects"
+          aria-label={t("Projects")}
           className="flex w-full items-center gap-1"
         >
           {visible.map((path) => (
@@ -4093,7 +4106,7 @@ function ProjectSpaceButton({
       type="button"
       role="tab"
       aria-selected={active}
-      aria-label={busy ? `${label}, working` : label}
+      aria-label={busy ? t("{label}, working", { label }) : label}
       data-rail-tip={label}
       data-rail-tip-detail={shortcuts || undefined}
       data-tauri-drag-region="false"
@@ -4164,7 +4177,7 @@ function RightPanel({
     <div className="flex h-full min-h-0 w-full flex-col">
       <div
         role="tablist"
-        aria-label="Project"
+        aria-label={t("Project")}
         className="flex h-9 shrink-0 items-center gap-px border-b border-stroke px-2"
       >
         {tabs.map((itemId) => {
@@ -4200,7 +4213,7 @@ function RightPanel({
                   />
                 ) : (
                   <span className="block truncate leading-label">
-                    {TAB_LABELS[itemId]}
+                    {t(TAB_LABELS[itemId])}
                   </span>
                 )}
               </button>
@@ -4220,10 +4233,10 @@ function sessionAgeLabel(updatedAt: number, now: number): string {
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
   const startOfToday = today.getTime();
-  if (updatedAt >= startOfToday) return "Today";
-  if (updatedAt >= startOfToday - DAY_MS) return "Yesterday";
-  if (updatedAt >= startOfToday - 6 * DAY_MS) return "Last 7 days";
-  return "Older";
+  if (updatedAt >= startOfToday) return t("Today");
+  if (updatedAt >= startOfToday - DAY_MS) return t("Yesterday");
+  if (updatedAt >= startOfToday - 6 * DAY_MS) return t("Last 7 days");
+  return t("Older");
 }
 
 /** The session among `ids` that started `id` through the app CLI, if any. */
@@ -4284,9 +4297,10 @@ function SidebarSectionLabel({
   label: string;
   children?: ReactNode;
 }) {
+  const t = useT();
   return (
     <div className="flex h-7 shrink-0 items-center gap-1 px-2 text-[12px] font-medium text-content/50">
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="min-w-0 flex-1 truncate">{t(label)}</span>
       {/* Pulled out so a button's icon, not its padding, lines up with the
           rows' trailing edge (their padding and border). */}
       {children ? <span className="-mr-[5px] flex">{children}</span> : null}
@@ -4314,10 +4328,11 @@ function SidebarNavList({
   items: readonly (SidebarNavItem | false | undefined)[];
 }) {
   const shown = items.filter((item): item is SidebarNavItem => !!item);
+  const t = useT();
   if (!search && !shown.length) return null;
   return (
     <nav
-      aria-label="Views"
+      aria-label={t("Views")}
       className="flex shrink-0 flex-col gap-px px-2 pb-3 pt-1"
     >
       {/* The project rail's search and rows, so the two layouts read the
@@ -4344,7 +4359,9 @@ function SidebarNavList({
             shortcut={shortcut}
             active={active}
             dot={dot}
-            ariaLabel={dot ? `${label}, new items` : undefined}
+            ariaLabel={
+              dot ? t("{label}, new items", { label: t(label) }) : undefined
+            }
             onClick={onClick}
             onOpenContextMenu={onOpenContextMenu}
           />
@@ -4396,11 +4413,12 @@ function SessionsHeaderButton({
   onClick: (event: ReactMouseEvent<HTMLButtonElement>) => void;
   children: ReactNode;
 }) {
+  const t = useT();
   return (
     <button
       type="button"
-      title={label}
-      aria-label={label}
+      title={t(label)}
+      aria-label={t(label)}
       aria-expanded={open}
       aria-haspopup={hasPopup ? "menu" : undefined}
       onPointerDown={(event) => event.stopPropagation()}
@@ -4878,6 +4896,7 @@ export const SessionCard = memo(function SessionCard({
   onRename?: (sessionId: string) => void;
   onDelete?: (sessionId: string) => void;
 }) {
+  const t = useT();
   const skipClickUntil = useRef(0);
   const prefetchTimer = useRef<number | null>(null);
   const previewAnchor = useRef<HTMLDivElement>(null);
@@ -4927,12 +4946,14 @@ export const SessionCard = memo(function SessionCard({
       ? MODE_COMMAND_STYLES[OPERATOR_COMMAND.name]
       : undefined;
   const modeLabel = orchestration
-    ? `Orchestrator, ${orchestration.tasks.length} ${
-        orchestration.tasks.length === 1 ? "agent" : "agents"
-      }`
-    : `Operator, started ${startedCount} ${
-        startedCount === 1 ? "session" : "sessions"
-      }`;
+    ? orchestration.tasks.length === 1
+      ? t("Orchestrator, 1 agent")
+      : t("Orchestrator, {count} agents", {
+          count: orchestration.tasks.length,
+        })
+    : startedCount === 1
+      ? t("Operator, started 1 session")
+      : t("Operator, started {count} sessions", { count: startedCount });
   const modeBadge =
     dense && !nested && modeStyle ? (
       <span
@@ -4979,22 +5000,24 @@ export const SessionCard = memo(function SessionCard({
       {needsApproval ? (
         <>
           <CircleAlert className="size-3" strokeWidth={1.75} />
-          <span>{orchestration ? "Needs input" : "Need approval"}</span>
+          <span>
+            {orchestration ? t("Needs input") : t("Need approval")}
+          </span>
         </>
       ) : busy ? (
         <>
           <TerminalSpinner className="inline-block w-3 select-none text-center text-[11px] leading-none text-accent" />
-          <span>Working...</span>
+          <span>{t("Working...")}</span>
         </>
       ) : done ? (
         <>
           <Check className="size-3" strokeWidth={2.25} />
-          <span>Done</span>
+          <span>{t("Done")}</span>
         </>
       ) : draft ? (
         <>
           <CircleDashed className="size-3" strokeWidth={1.75} />
-          <span>Draft</span>
+          <span>{t("Draft")}</span>
         </>
       ) : (
         <span>{statusLabel ?? time}</span>
@@ -5005,8 +5028,10 @@ export const SessionCard = memo(function SessionCard({
   const linkedWorkItem = session.linkedWorkItem;
   const linkedUpdateDot = linkedUpdate ? (
     <span
-      title={`Linked ${linkedWorkItem?.kind === "pr" ? "PR" : "issue"} updated since this session`}
-      aria-label="Linked work item updated"
+      title={t("Linked {kind} updated since this session", {
+        kind: linkedWorkItem?.kind === "pr" ? "PR" : t("issue"),
+      })}
+      aria-label={t("Linked work item updated")}
       className="size-1.5 shrink-0 rounded-full bg-accent"
     />
   ) : null;
@@ -5015,8 +5040,15 @@ export const SessionCard = memo(function SessionCard({
       type="button"
       data-no-drag
       data-tauri-drag-region="false"
-      title={`Open ${linkedWorkItem.kind === "pr" ? "PR" : "issue"} #${linkedWorkItem.number} beside this session (${MOD}-click for GitHub)`}
-      aria-label={`Open ${linkedWorkItem.kind === "pr" ? "PR" : "issue"} #${linkedWorkItem.number}`}
+      title={t("Open {kind} #{number} beside this session ({mod}-click for GitHub)", {
+        kind: linkedWorkItem.kind === "pr" ? "PR" : t("issue"),
+        number: linkedWorkItem.number,
+        mod: MOD,
+      })}
+      aria-label={t("Open {kind} #{number}", {
+        kind: linkedWorkItem.kind === "pr" ? "PR" : t("issue"),
+        number: linkedWorkItem.number,
+      })}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
         event.preventDefault();
@@ -5195,7 +5227,7 @@ export const SessionCard = memo(function SessionCard({
     prefetchTimer.current = null;
   };
 
-  const archiveLabel = session.archived ? "Unarchive" : "Archive";
+  const archiveLabel = session.archived ? t("Unarchive") : t("Archive");
   // Expanding an orchestration card must not move its existing header. Keep
   // the collapsed top inset and give only the new detail area extra room at
   // the bottom.
@@ -5309,7 +5341,7 @@ export const SessionCard = memo(function SessionCard({
                     className={`grid size-4 shrink-0 place-items-center${markHover}`}
                   >
                     <TerminalSpinner
-                      aria-label="Working"
+                      aria-label={t("Working")}
                       className="inline-block w-3.5 select-none text-center text-[11px] leading-none text-accent"
                     />
                   </span>
@@ -5319,7 +5351,7 @@ export const SessionCard = memo(function SessionCard({
                   >
                     <Check
                       role="img"
-                      aria-label="Done"
+                      aria-label={t("Done")}
                       className="size-3.5 text-emerald-400"
                       strokeWidth={2.25}
                     />
@@ -5356,8 +5388,8 @@ export const SessionCard = memo(function SessionCard({
                     <span
                       data-automation-icon
                       role="img"
-                      title="Started by an automation"
-                      aria-label="Started by an automation"
+                      title={t("Started by an automation")}
+                      aria-label={t("Started by an automation")}
                       className="grid size-4 shrink-0 place-items-center text-amber-400"
                     >
                       <Zap className="size-3" strokeWidth={1.75} />
@@ -5369,7 +5401,10 @@ export const SessionCard = memo(function SessionCard({
                       data-no-drag
                       data-tauri-drag-region="false"
                       title={archiveLabel}
-                      aria-label={`${archiveLabel} ${title}`}
+                      aria-label={t("{action} {title}", {
+                        action: archiveLabel,
+                        title,
+                      })}
                       onPointerDown={(event) => event.stopPropagation()}
                       onClick={(event) => {
                         event.stopPropagation();
@@ -5395,7 +5430,9 @@ export const SessionCard = memo(function SessionCard({
                       <CircleAlert
                         role="img"
                         aria-label={
-                          orchestration ? "Needs input" : "Needs approval"
+                          orchestration
+                            ? t("Needs input")
+                            : t("Needs approval")
                         }
                         className="size-3.5 text-amber-400"
                         strokeWidth={1.75}
@@ -5403,7 +5440,7 @@ export const SessionCard = memo(function SessionCard({
                     ) : draft ? (
                       <CircleDashed
                         role="img"
-                        aria-label="Draft"
+                        aria-label={t("Draft")}
                         className="size-3.5"
                         strokeWidth={1.75}
                       />
@@ -5512,7 +5549,10 @@ export const SessionCard = memo(function SessionCard({
                     data-no-drag
                     data-tauri-drag-region="false"
                     title={archiveLabel}
-                    aria-label={`${archiveLabel} ${title}`}
+                    aria-label={t("{action} {title}", {
+                      action: archiveLabel,
+                      title,
+                    })}
                     onPointerDown={(event) => event.stopPropagation()}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -5528,8 +5568,8 @@ export const SessionCard = memo(function SessionCard({
                   <span
                     data-automation-icon
                     role="img"
-                    title="Started by an automation"
-                    aria-label="Started by an automation"
+                    title={t("Started by an automation")}
+                    aria-label={t("Started by an automation")}
                     className="grid size-5 -mr-1 shrink-0 place-items-center text-amber-400"
                   >
                     <Zap className="size-3" strokeWidth={1.75} />
@@ -5547,11 +5587,15 @@ export const SessionCard = memo(function SessionCard({
                       data-no-drag
                       data-tauri-drag-region="false"
                       data-orchestration-icon
-                      aria-label={`Orchestrator, ${orchestration.tasks.length} ${
+                      aria-label={t(
                         orchestration.tasks.length === 1
-                          ? "subagent"
-                          : "subagents"
-                      }, ${orchestrationDone} done`}
+                          ? "Orchestrator, 1 subagent, {done} done"
+                          : "Orchestrator, {count} subagents, {done} done",
+                        {
+                          count: orchestration.tasks.length,
+                          done: orchestrationDone,
+                        },
+                      )}
                       aria-describedby={
                         orchestrationTooltipOpen
                           ? orchestrationTooltipId
@@ -5806,7 +5850,7 @@ function DiffStat({
   return (
     <span
       ref={containerRef}
-      title={`${label} uncommitted`}
+      title={t("{label} uncommitted", { label })}
       className="flex h-full w-full min-w-0 items-center justify-center overflow-hidden"
     >
       <span

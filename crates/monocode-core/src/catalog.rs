@@ -274,10 +274,106 @@ pub fn models_for(kind: Kind, account: &crate::accounts::Profile) -> Result<Vec<
         .copied()
         .unwrap_or(0);
     drop(guard);
+    let models = if kind == Kind::Acp {
+        custom_models(account)?
+    } else {
+        probe_models(kind, account)?
+    };
+    if models.is_empty() {
+        return Err(format!("{} returned an empty model catalog", kind.label()));
+    }
+    let mut cache = cache.lock().unwrap();
+    if cache
+        .generation
+        .get(&(kind, account.clone()))
+        .copied()
+        .unwrap_or(0)
+        == generation
+    {
+        cache
+            .entries
+            .retain(|(k, profile, _, _)| *k != kind || profile != account);
+        cache
+            .entries
+            .push((kind, account.clone(), models.clone(), Instant::now()));
+    }
+    Ok(models)
+}
+
+/// The generic provider fans one kind out over the user's registered ACP
+/// servers: every server is probed and its rows carry `acp:<server>[:<model>]`
+/// ids, so a session knows both its server and its model. A server that fails
+/// to answer contributes nothing; the catalog only fails when all do.
+fn custom_models(account: &crate::accounts::Profile) -> Result<Vec<Model>, String> {
+    let servers = provider::custom::list();
+    if servers.is_empty() {
+        return Err("Add a custom ACP server in Settings → Providers first".into());
+    }
+    let mut models = Vec::new();
+    let mut failures = Vec::new();
+    for (index, server) in servers.iter().enumerate() {
+        let rows = match provider::catalog_for(
+            Kind::Acp,
+            account.clone(),
+            Some(server.namespaced(None)),
+        ) {
+            Ok(value) => acp_models(&value),
+            Err(error) => {
+                failures.push(format!("{}: {error}", server.label()));
+                continue;
+            }
+        };
+        let prefix = if servers.len() > 1 {
+            format!("{} · ", server.label())
+        } else {
+            String::new()
+        };
+        let mut rows: Vec<_> = rows
+            .into_iter()
+            .map(|mut row| {
+                let advertised = std::mem::take(&mut row.id);
+                row.id = server.namespaced(Some(&advertised));
+                row.name = format!("{prefix}{}", row.name);
+                row.default = false;
+                row
+            })
+            .collect();
+        // Leaving the model with the server is always an option, and the
+        // default server's own pick is the kind's default entry.
+        let mut fallback = model(&server.namespaced(None), &format!("{prefix}Default"));
+        fallback.default = index == 0;
+        rows.push(fallback);
+        models.extend(rows);
+    }
+    if models.is_empty() {
+        return Err(format!(
+            "No custom ACP server answered: {}",
+            failures.join("; ")
+        ));
+    }
+    Ok(models)
+}
+
+/// Probe one registered custom server for the models it advertises, as the
+/// Settings page's Test button shows them.
+pub fn probe_custom(server: &crate::provider::custom::CustomServer) -> Result<Vec<Model>, String> {
+    let value = crate::provider::catalog_for(
+        Kind::Acp,
+        crate::accounts::Profile::default(),
+        Some(server.namespaced(None)),
+    )?;
+    let rows = acp_models(&value);
+    if rows.is_empty() {
+        return Err(format!("{} returned no models", server.label()));
+    }
+    Ok(rows)
+}
+
+fn probe_models(kind: Kind, account: &crate::accounts::Profile) -> Result<Vec<Model>, String> {
     let value = if kind == Kind::Fx {
         cli_json(kind, &["models", "--json"])?
     } else if kind.is_acp() || kind.is_pi() {
-        provider::catalog_for(kind, account.clone())?
+        provider::catalog_for(kind, account.clone(), None)?
     } else {
         query_provider(kind, "model/list", json!({"limit":100}), account)?
     };
@@ -371,24 +467,6 @@ pub fn models_for(kind: Kind, account: &crate::accounts::Profile) -> Result<Vec<
                 }
             }
         }
-    }
-    if models.is_empty() {
-        return Err(format!("{} returned an empty model catalog", kind.label()));
-    }
-    let mut cache = cache.lock().unwrap();
-    if cache
-        .generation
-        .get(&(kind, account.clone()))
-        .copied()
-        .unwrap_or(0)
-        == generation
-    {
-        cache
-            .entries
-            .retain(|(k, profile, _, _)| *k != kind || profile != account);
-        cache
-            .entries
-            .push((kind, account.clone(), models.clone(), Instant::now()));
     }
     Ok(models)
 }
@@ -882,6 +960,18 @@ fn query_provider(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn discovers_kova_models_from_the_installed_worker() {
+        let installed =
+            std::path::Path::new("/Applications/Kova.app/Contents/Resources/binaries/kova-worker");
+        if !installed.exists() {
+            return;
+        }
+        let rows = models(Kind::Kova).expect("installed Kova worker should return models");
+        assert!(!rows.is_empty());
+        assert!(rows.iter().any(|model| model.id.contains('/')));
+    }
 
     #[test]
     fn cached_catalogs_are_account_scoped_and_invalidated_together() {

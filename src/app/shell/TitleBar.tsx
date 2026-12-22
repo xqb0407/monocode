@@ -27,6 +27,7 @@ import {
   type ReactNode,
 } from "react";
 import { basename } from "../../platform/tauri/fs";
+import { t } from "../../shared/i18n";
 import { looksLikeProject } from "../../features/projects/model/recents";
 import type { HarnessId } from "../../features/sessions/model/session";
 import { CwdPicker } from "../../features/projects/ui/CwdPicker";
@@ -185,7 +186,7 @@ export function tabCopy(tab: Tab): {
   tooltip: string;
 } {
   if (tab.appView) {
-    const headline = APP_VIEW_LABELS[tab.appView];
+    const headline = t(APP_VIEW_LABELS[tab.appView]);
     return { headline, meta: "", tooltip: headline };
   }
   if (tab.mono) return { headline: tab.title, meta: "", tooltip: tab.title };
@@ -193,7 +194,7 @@ export function tabCopy(tab: Tab): {
   const conversation = tab.title.trim();
   const file = tab.files[0] ?? "";
   const sessions = sessionMeta(tab);
-  const untitled = "New session";
+  const untitled = t("New session");
 
   let headline: string;
   const metaParts: string[] = [];
@@ -225,7 +226,7 @@ export function tabCopy(tab: Tab): {
   if (conversation) tooltipParts.push(conversation);
   tooltipParts.push(...tab.more);
   if (tab.files.length > 0) tooltipParts.push(tab.files.join(", "));
-  if (tab.dirty) tooltipParts.push("Unsaved changes");
+  if (tab.dirty) tooltipParts.push(t("Unsaved changes"));
 
   return { headline, meta, tooltip: tooltipParts.join(" · ") };
 }
@@ -457,8 +458,8 @@ function TitleTabItem({
             {tab.dirty ? (
               <span
                 className="size-1.5 shrink-0 rounded-full bg-content/70"
-                title="Unsaved changes"
-                aria-label="Unsaved changes"
+                title={t("Unsaved changes")}
+                aria-label={t("Unsaved changes")}
               />
             ) : null}
           </span>
@@ -472,8 +473,8 @@ function TitleTabItem({
       {closable ? (
         <button
           type="button"
-          title="Close Tab"
-          aria-label={`Close ${headline}`}
+          title={t("Close Tab")}
+          aria-label={t("Close {tab}", { tab: headline })}
           data-no-drag
           data-tauri-drag-region="false"
           onPointerDown={(event) => event.stopPropagation()}
@@ -497,7 +498,8 @@ function TabStripChevron({
   side: "left" | "right";
   onClick: () => void;
 }) {
-  const label = side === "left" ? "Scroll tabs left" : "Scroll tabs right";
+  const label =
+    side === "left" ? t("Scroll tabs left") : t("Scroll tabs right");
   const Icon = side === "left" ? ChevronLeft : ChevronRight;
   return (
     <button
@@ -536,8 +538,8 @@ export function IconButton({
   return (
     <button
       type="button"
-      title={label}
-      aria-label={label}
+      title={t(label)}
+      aria-label={t(label)}
       aria-pressed={active || accent}
       aria-disabled={disabled}
       data-tauri-drag-region="false"
@@ -592,10 +594,10 @@ export function DevModeLabel() {
   if (!import.meta.env.DEV) return null;
   return (
     <span
-      title="Development build"
+      title={t("Development build")}
       className="mr-1 min-w-0 truncate rounded-md bg-skill/15 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-skill"
     >
-      Development
+      {t("Development")}
     </span>
   );
 }
@@ -605,8 +607,8 @@ export function DevModeIcon() {
   if (!import.meta.env.DEV) return null;
   return (
     <span
-      title="Development build"
-      aria-label="Development build"
+      title={t("Development build")}
+      aria-label={t("Development build")}
       role="img"
       className="grid size-6 shrink-0 place-items-center text-skill"
     >
@@ -644,14 +646,14 @@ export function TabVisitNav({
   return (
     <div className="flex shrink-0 items-center">
       <IconButton
-        label={`Back (${MOD}[)`}
+        label={t("Back ({shortcut})", { shortcut: `${MOD}[` })}
         disabled={!canGoBack}
         onClick={onGoBack}
       >
         <ChevronLeft className="size-3.5" strokeWidth={1.75} />
       </IconButton>
       <IconButton
-        label={`Forward (${MOD}])`}
+        label={t("Forward ({shortcut})", { shortcut: `${MOD}]` })}
         disabled={!canGoForward}
         onClick={onGoForward}
       >
@@ -690,7 +692,7 @@ export function MonoViewActions({
         <button
           type="button"
           aria-pressed={overviewOpen}
-          title={overviewOpen ? "Hide overview" : "Show overview"}
+          title={overviewOpen ? t("Hide overview") : t("Show overview")}
           data-tauri-drag-region="false"
           onClick={onToggleOverview}
           className={`flex h-6 items-center gap-1.5 rounded-md px-2 text-[12px] ${
@@ -700,11 +702,14 @@ export function MonoViewActions({
           }`}
         >
           <DashboardSquare className="size-3.5" strokeWidth={1.75} />
-          Overview
+          {t("Overview")}
         </button>
       ) : null}
       {onOpenSettings ? (
-        <IconButton label={`${name} settings`} onClick={onOpenSettings}>
+        <IconButton
+          label={t("{name} settings", { name })}
+          onClick={onOpenSettings}
+        >
           <Settings className="size-3.5" strokeWidth={1.75} />
         </IconButton>
       ) : null}
@@ -1329,8 +1334,10 @@ function TitleBarComponent({
                 // Sized and plated like an inactive tab beside it.
                 <button
                   type="button"
-                  title={`New session (${MOD}T)`}
-                  aria-label={`New session (${MOD}T)`}
+                  title={t("New session ({shortcut})", { shortcut: `${MOD}T` })}
+                  aria-label={t("New session ({shortcut})", {
+                    shortcut: `${MOD}T`,
+                  })}
                   data-tauri-drag-region="false"
                   onClick={onNewSession}
                   className="ml-0.5 grid size-7.5 shrink-0 cursor-default place-items-center rounded-md bg-content/4 text-content/50 opacity-65 hover:bg-content/7 hover:text-content hover:opacity-100 focus-visible:opacity-100"
@@ -1391,7 +1398,7 @@ function MonoTitle({ look, state }: { look: MonoLook; state: MonoState }) {
           state.status === "needs-you" ? "text-accent" : "text-content/45"
         }`}
       >
-        {MONO_STATUS_LABEL[state.status]}
+        {t(MONO_STATUS_LABEL[state.status])}
       </span>
     </div>
   );
