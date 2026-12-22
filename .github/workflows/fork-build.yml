@@ -5,8 +5,8 @@ name: Fork Build (unsigned)
 # Trigger manually from Actions -> "Fork Build (unsigned)" -> Run workflow.
 # Download the installers from the run's "Artifacts" section.
 #
-# flavor=tauri  -> React/Tauri desktop app (mirrors release.yml)
-# flavor=native -> Monocode Native preview, Rust+GPUI (mirrors native-release.yml)
+# flavor=native -> Monocode Native, Rust+GPUI (the app formerly mirrored
+# native-release.yml; the React/Tauri desktop has been retired)
 #
 # Native versions need the X.Y.Z-preview.N shape; the fork run number is used
 # as the preview sequence. macOS native packaging uses the repo's
@@ -25,10 +25,8 @@ on:
         description: "Which app to build"
         type: choice
         required: true
-        default: both
+        default: native
         options:
-          - both
-          - tauri
           - native
       platforms:
         description: "What to build"
@@ -47,72 +45,8 @@ env:
   CARGO_BUILD_JOBS: 2
 
 jobs:
-  tauri-windows:
-    if: ${{ inputs.flavor != 'native' && inputs.platforms != 'macos-arm' }}
-    name: Tauri Windows installer (unsigned)
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - run: npm ci
-
-      - name: Write unsigned build config
-        run: |
-          node -e "require('fs').writeFileSync(process.env.RUNNER_TEMP + '/tauri.fork.conf.json', JSON.stringify({ bundle: { createUpdaterArtifacts: false } }))"
-
-      - name: Build Windows installer
-        run: |
-          $env:RUSTUP_TOOLCHAIN = "stable-x86_64-pc-windows-msvc"
-          npx tauri build --bundles nsis --config "$env:RUNNER_TEMP/tauri.fork.conf.json"
-
-      - name: Upload installer
-        uses: actions/upload-artifact@v4
-        with:
-          name: tauri-windows-setup
-          path: target/release/bundle/nsis/*.exe
-          if-no-files-found: error
-
-  tauri-macos-arm:
-    if: ${{ inputs.flavor != 'native' && inputs.platforms != 'windows' }}
-    name: Tauri macOS Apple Silicon dmg (unsigned)
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin
-
-      - run: npm ci
-
-      - name: Write unsigned build config
-        run: |
-          node -e "require('fs').writeFileSync(process.env.RUNNER_TEMP + '/tauri.fork.conf.json', JSON.stringify({ bundle: { createUpdaterArtifacts: false } }))"
-
-      - name: Build macOS dmg
-        run: npx tauri build --target aarch64-apple-darwin --bundles app,dmg --config "$RUNNER_TEMP/tauri.fork.conf.json"
-
-      - name: Upload dmg
-        uses: actions/upload-artifact@v4
-        with:
-          name: tauri-macos-arm-dmg
-          path: target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
-          if-no-files-found: error
-
   native-windows:
-    if: ${{ inputs.flavor != 'tauri' && inputs.platforms != 'macos-arm' }}
+    if: ${{ inputs.platforms != 'macos-arm' }}
     name: Native Windows installer (unsigned)
     runs-on: windows-latest
     steps:
@@ -159,7 +93,7 @@ jobs:
           if-no-files-found: error
 
   native-macos-arm:
-    if: ${{ inputs.flavor != 'tauri' && inputs.platforms != 'windows' }}
+    if: ${{ inputs.platforms != 'windows' }}
     name: Native macOS Apple Silicon dmg (unsigned)
     runs-on: macos-latest
     steps:
