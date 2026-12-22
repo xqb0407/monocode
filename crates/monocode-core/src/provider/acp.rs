@@ -1045,10 +1045,10 @@ impl Protocol {
                     events.push(Event::Model(model.into()));
                 }
             }
-            "config_option_update" | "config_options_update" => {
-                if update["configOptions"].is_array() {
-                    self.acp.setup["configOptions"] = update["configOptions"].clone();
-                }
+            "config_option_update" | "config_options_update"
+                if update["configOptions"].is_array() =>
+            {
+                self.acp.setup["configOptions"] = update["configOptions"].clone();
             }
             "plan" => {
                 let text = update["entries"]

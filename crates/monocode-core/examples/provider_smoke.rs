@@ -98,7 +98,7 @@ fn inspect(kind: Kind, binary: std::path::PathBuf) -> Result<(), String> {
                     first_text.get_or_insert(started.elapsed()); last_text = Some(started.elapsed());
                     print!("{delta}");
                 },
-                Event::Tool(tool) => { if tools.insert(tool.id.clone()) { println!("\n[{:.2}s] TOOL {} {}", started.elapsed().as_secs_f32(), tool.name, tool.input); } },
+                Event::Tool(tool) if tools.insert(tool.id.clone()) => { println!("\n[{:.2}s] TOOL {} {}", started.elapsed().as_secs_f32(), tool.name, tool.input); },
                 Event::Done => done = true,
                 _ => {},
             }

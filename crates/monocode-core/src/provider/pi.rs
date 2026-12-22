@@ -442,45 +442,46 @@ impl Protocol {
         }
         match kind {
             "message_start" | "message_end"
-                if self.request.kind == Kind::Omp && v["message"]["role"] == "custom" =>
+                if self.request.kind == Kind::Omp
+                    && v["message"]["role"] == "custom"
+                    && kind == "message_start"
+                    && v["message"]["display"] == true =>
             {
-                if kind == "message_start" && v["message"]["display"] == true {
-                    let message = &v["message"];
-                    let custom_type = message["customType"]
-                        .as_str()
-                        .filter(|value| !value.trim().is_empty())
-                        .unwrap_or("custom");
-                    let mut text = custom_message_text(&message["content"]);
-                    let mut severity = None;
-                    if custom_type == "advisor" {
-                        let mut notes = Vec::new();
-                        for note in message["details"]["notes"].as_array().into_iter().flatten() {
-                            let Some(body) =
-                                note["note"].as_str().filter(|body| !body.trim().is_empty())
-                            else {
-                                continue;
-                            };
-                            notes.push(body);
-                            match note["severity"].as_str() {
-                                Some("blocker") => severity = Some("blocker".into()),
-                                Some("concern") if severity.as_deref() != Some("blocker") => {
-                                    severity = Some("concern".into())
-                                }
-                                Some("nit") if severity.is_none() => severity = Some("nit".into()),
-                                _ => {}
+                let message = &v["message"];
+                let custom_type = message["customType"]
+                    .as_str()
+                    .filter(|value| !value.trim().is_empty())
+                    .unwrap_or("custom");
+                let mut text = custom_message_text(&message["content"]);
+                let mut severity = None;
+                if custom_type == "advisor" {
+                    let mut notes = Vec::new();
+                    for note in message["details"]["notes"].as_array().into_iter().flatten() {
+                        let Some(body) =
+                            note["note"].as_str().filter(|body| !body.trim().is_empty())
+                        else {
+                            continue;
+                        };
+                        notes.push(body);
+                        match note["severity"].as_str() {
+                            Some("blocker") => severity = Some("blocker".into()),
+                            Some("concern") if severity.as_deref() != Some("blocker") => {
+                                severity = Some("concern".into())
                             }
-                        }
-                        if !notes.is_empty() {
-                            text = notes.join("\n\n");
+                            Some("nit") if severity.is_none() => severity = Some("nit".into()),
+                            _ => {}
                         }
                     }
-                    events.push(Event::Interjection {
-                        text,
-                        custom_type: custom_type.into(),
-                        severity,
-                    });
-                    self.text_key = None;
+                    if !notes.is_empty() {
+                        text = notes.join("\n\n");
+                    }
                 }
+                events.push(Event::Interjection {
+                    text,
+                    custom_type: custom_type.into(),
+                    severity,
+                });
+                self.text_key = None;
             }
             "message_start" if v["message"]["role"] == "assistant" => self.pi.message += 1,
             "message_update" => {
@@ -721,13 +722,13 @@ impl Protocol {
                     model_settings,
                 });
             }
-            "available_commands_update" if self.request.kind == Kind::Omp => {
-                if v["commands"].is_array() {
-                    events.push(Event::Commands(super::commands::parse_commands(
-                        self.request.kind,
-                        &v["commands"],
-                    )));
-                }
+            "available_commands_update"
+                if self.request.kind == Kind::Omp && v["commands"].is_array() =>
+            {
+                events.push(Event::Commands(super::commands::parse_commands(
+                    self.request.kind,
+                    &v["commands"],
+                )));
             }
             "command_output" if self.request.kind == Kind::Omp => {
                 if let Some(text) = v["text"].as_str().filter(|text| !text.is_empty()) {

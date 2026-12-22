@@ -2497,10 +2497,8 @@ impl Conversation {
                     &picker,
                     window,
                     |this, _, picked: &GitPicked, window, cx| match picked {
-                        GitPicked::Worktree(path) => {
-                            if this.use_existing_worktree(path, cx) {
-                                this.close_menu(window, cx);
-                            }
+                        GitPicked::Worktree(path) if this.use_existing_worktree(path, cx) => {
+                            this.close_menu(window, cx);
                         }
                         GitPicked::Dismissed => this.close_menu(window, cx),
                         _ => {}

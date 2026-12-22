@@ -460,37 +460,32 @@ fn folds(tree: &Tree, text: &str) -> Vec<Fold> {
         let last = children.last();
         match (first, last) {
             (Some(open), Some(close))
-                if !open.is_named()
-                    && matches!(
-                        (open.kind(), close.kind()),
-                        ("{", "}") | ("[", "]") | ("(", ")")
-                    ) =>
+                if open.end_position().row < close.start_position().row
+                    && ((!open.is_named()
+                        && matches!(
+                            (open.kind(), close.kind()),
+                            ("{", "}") | ("[", "]") | ("(", ")")
+                        ))
+                        || (open.kind().ends_with("start_tag") && close.kind() == "end_tag")) =>
             {
-                if open.end_position().row < close.start_position().row {
-                    add(
-                        open.start_position().row,
-                        open.end_byte(),
-                        close.start_byte(),
-                    );
-                }
-            }
-            (Some(open), Some(close))
-                if open.kind().ends_with("start_tag") && close.kind() == "end_tag" =>
-            {
-                if open.end_position().row < close.start_position().row {
-                    add(
-                        open.start_position().row,
-                        open.end_byte(),
-                        close.start_byte(),
-                    );
-                }
+                add(
+                    open.start_position().row,
+                    open.end_byte(),
+                    close.start_byte(),
+                );
             }
             // `do … end`, `def … end`, `class … end` and friends.
             (Some(_), Some(close)) if !close.is_named() && close.kind() == "end" => {
                 add(start, line_end(node.start_byte()), close.start_byte());
             }
             // Keyword-first braces: Zig's `struct {`, `enum {`, `switch (x) {`.
-            (Some(_), Some(close)) if !close.is_named() && close.kind() == "}" => {
+            (Some(open), Some(close))
+                if !close.is_named()
+                    && close.kind() == "}"
+                    // Brace pairs are handled by the first arm; single-line pairs
+                    // must stay no-ops instead of falling through to this one.
+                    && (open.is_named() || open.kind() != "{") =>
+            {
                 let mut cursor = node.walk();
                 let open = node
                     .children(&mut cursor)

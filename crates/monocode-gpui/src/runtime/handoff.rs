@@ -82,17 +82,15 @@ pub(super) fn prepare(
             provider::run_with_controls(request, cancel, Some(control_rx), |events| {
                 for event in events {
                     match event {
-                        Event::Text(text) => {
+                        Event::Text(text) if brief.len() < 64 * 1024 => {
                             // The retained packet is at most 1,800 characters.
                             // Ignore an unhelpful oversized recap without
                             // introducing another provider failure condition.
-                            if brief.len() < 64 * 1024 {
-                                let mut end = text.len().min(64 * 1024 - brief.len());
-                                while !text.is_char_boundary(end) {
-                                    end -= 1;
-                                }
-                                brief.push_str(&text[..end]);
+                            let mut end = text.len().min(64 * 1024 - brief.len());
+                            while !text.is_char_boundary(end) {
+                                end -= 1;
                             }
+                            brief.push_str(&text[..end]);
                         }
                         Event::SessionId(id) => binding = Some(id),
                         Event::Approval(request) => {

@@ -3328,10 +3328,10 @@ impl TranscriptView {
                     .get(&turn)
                     .copied()
                     .unwrap_or(!self.fold_work);
-            if !self.document
-                && !is_prompt
-                && !stopped_notice
-                && !matches!(
+            if !(self.document
+                || is_prompt
+                || stopped_notice
+                || matches!(
                     role.as_str(),
                     "mono-card"
                         | "remote-plan"
@@ -3341,7 +3341,7 @@ impl TranscriptView {
                         | "mono-launch"
                         | monocode_core::transcript::attachments::ROLE
                 )
-                && !(self.mono && text.trim().starts_with("<reaction>"))
+                || (self.mono && text.trim().starts_with("<reaction>")))
                 && (at == 0
                     || self.source[..at]
                         .iter()
