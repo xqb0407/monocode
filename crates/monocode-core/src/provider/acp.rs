@@ -89,6 +89,11 @@ pub(super) fn configure(command: &mut Command, request: &Request) -> Result<(), 
                 command.args(["--model", model]);
             }
         }
+        // Unlike the other ACP servers, Kova's worker takes a flag: a bare
+        // "acp" argument starts its desktop NDJSON mode instead.
+        Kind::Kova => {
+            command.arg("--acp");
+        }
         _ => {
             command.arg("acp");
         }
@@ -1470,6 +1475,16 @@ mod tests {
             }
             assert!(p.done);
         }
+    }
+    #[test]
+    fn kova_starts_acp_with_the_flag_its_worker_expects() {
+        let mut command = Command::new("unused");
+        configure(&mut command, &protocol(Kind::Kova).request).unwrap();
+        let args: Vec<_> = command
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(args, vec!["--acp"]);
     }
     #[test]
     fn hermes_sends_only_an_advertised_reasoning_effort() {
